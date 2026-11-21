@@ -66,7 +66,7 @@ Locked-in choices for Plan Forge's own runtime and tooling. Do NOT suggest alter
 
 | Category | Commitment | Alternatives Rejected | Decision Date |
 |----------|-----------|----------------------|---------------|
-| **Runtime** | Node.js 18+ (ESM only, `.mjs`) | TypeScript build pipeline, Deno, Bun | 2025-04 (founding) |
+| **Runtime** | Node.js 22.12+ (ESM only, `.mjs`) | TypeScript build pipeline, Deno, Bun | 2025-04 (founding); floor raised from 18 to 22.12 in v3.29.0 (2026-10) |
 | **Type system** | JSDoc annotations where types matter | TypeScript build step (breaks the no-build promise) | 2025-04 |
 | **MCP transport** | `@modelcontextprotocol/sdk` stdio + HTTP | Hand-rolled JSON-RPC, gRPC | 2025-06 |
 | **Dashboard server** | `express` (5.x) | Fastify, Koa, native `http` (more boilerplate for the static + WS surface) | 2025-08 |

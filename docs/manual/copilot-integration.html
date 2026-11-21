@@ -166,7 +166,7 @@ forge_sync_instructions({ preview: false })
 
         <ol>
           <li><strong>Trajectories</strong> (<code>.forge/trajectories/*.jsonl</code>), per-slice notes the worker left for itself: "I tried X, it failed because Y, so I switched to Z". These are the gold for "don't repeat this mistake" guidance.</li>
-          <li><strong>Auto-skills</strong> (<code>.forge/auto-skills/*.md</code>), reusable patterns extracted by the Inner Loop. If three slices all needed the same shape of repository test, the fourth slice gets it for free as a skill, and Copilot Chat should know it exists too.</li>
+          <li><strong>Auto-skills</strong> (<code>.forge/skills-auto/*.md</code>), reusable patterns extracted by the Inner Loop. If three slices all needed the same shape of repository test, the fourth slice gets it for free as a skill, and Copilot Chat should know it exists too.</li>
           <li><strong>OpenBrain entries</strong> (L3, if configured), long-form lessons captured via <code>forge_memory_capture</code> or auto-stamped by tools like <code>forge_run_plan</code>.</li>
         </ol>
 

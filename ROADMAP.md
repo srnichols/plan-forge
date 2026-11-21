@@ -7,7 +7,40 @@
 
 ## Current Release
 
-**v3.18.0** (2026-05-21) — Phase-SCIM-RBAC-BRIDGE: SCIM Group → RBAC Role mapping. Adds `auth/scim-rbac-bridge.mjs` with `resolveRolesFromScim` and `buildScimAssignments` — maps SCIM group memberships to RBAC roles, closing the provisioning loop between IdP group sync and authorization. Compatible with any SCIM 2.0 IdP (Okta, Entra). 22 new tests.
+**v3.35.9** (2026-11-04) — Pipeline-agent guidance and rehearsal diagnostics. The five pipeline agents no longer say they start each other as nested subagents (#455: that chain has never been run from the shipped files, and the agents now say so), and the release rehearsal names the failing tests of a project's installed suite (#457). It follows 3.35.0–3.35.8: a `[manual]` gate stops an auto run for a human check (#369), projects extend the gate allowlist with `gateAllowedPrefixes` (#367), a plan's Stop Conditions and a `--- PLAN CONTEXT ---` block reach every worker prompt (#365, #320), a slice no longer passes when its worker stops on a Blocker report or changes nothing (#338), and `pforge check` finds agent tool names that fail in the Copilot CLI (#449). See [CHANGELOG.md](CHANGELOG.md) for full release notes.
+
+### Releases since v3.18.0
+
+> One line per release, taken from the CHANGELOG headings. The CHANGELOG is the record; this list is the index.
+
+- **v3.35.9** (2026-11-04) — the pipeline agents no longer say they start each other as subagents, and the release rehearsal names the tests that fail
+- **v3.35.8** (2026-11-04) — the Entra sign-in takes a fixed msal-node, pforge check finds agent tool names that fail in the Copilot CLI, a Blocks clause no longer breaks a plan, and CI runs for planning/main
+- **v3.35.7** (2026-11-03) — the pipeline agents can create files, the Swift test runner can run tests, and a test run leaves the tracked files alone
+- **v3.35.6** (2026-10-30) — pforge self-update sends your GitHub token to the release check, says why a check failed, and --force no longer asks GitHub for tag v
+- **v3.35.5** (2026-10-29) — pforge update saves the right new version of a guidance file you edited, pforge reads its JSON the way macOS does, and the @hono/node-server advisory is closed
+- **v3.35.4** (2026-10-28) — Plan Forge installs on macOS, update keeps the dependency ranges you raised, and the dependencies are refreshed
+- **v3.35.3** (2026-10-28) — The installers report a failed npm install and run in Windows PowerShell 5.1, pforge-master ships a lockfile, and the custom preset and the capability descriptor say what they contain
+- **v3.35.2** (2026-10-28) — Instructions stop stating old tool counts, a lockfile cannot name a private mirror, and the zod and compressed-body advisories are closed
+- **v3.35.1** (2026-10-27) — Offline fallbacks work in bash, analyze reads criteria the same in both shells, and the manual follows the tool registry
+- **v3.35.0** (2026-10-27) — Stop conditions reach workers, projects extend the gate allowlist, and Traceability is scored by the slices
+- **v3.34.0** (2026-10-24) — Slices no longer pass without evidence, and workers see the whole plan
+- **v3.33.0** (2026-10-12) — Forge-Master context, insights, and review guidance
+- **v3.32.0** (2026-10-07) — Analyze and diagnose from the CLI, .NET gates on Microsoft.Testing.Platform
+- **v3.31.0–v3.31.4** (2026-10-03) — Safer runs, live models, leaner tool list (22 core tools plus `forge_tool_profile`, Dev Container gates, agent plugin, automation templates); 3.31.1–3.31.4 are update and test-suite fixes
+- **v3.30.0** (2026-10-03) — One update plan for both shells
+- **v3.29.0–v3.29.3** (2026-10-02) — Copilot SDK by default, Node.js 22.12+, and `pforge pending`; then current model defaults and no more hung or repeated slices
+- **v3.28.0–v3.28.1** (2026-10-02) — Updates keep your edits, PHP and Rust presets, and Forge-Master on Copilot
+- **v3.27.0** (2026-10-01) — Current Copilot models, reliable plan gates and GA stack presets
+- **v3.26.0–v3.26.7** (2026-08-10 to 2026-09-07) — Copilot SDK worker path (3.26.0; default reverted to opt-in in 3.26.1), setup blocks unsupported Node runtimes, meta-bug reliability and safe parallel execution, verified Git Bash self-update
+- **v3.25.0–v3.25.1** (2026-08-10) — Zero-vulnerability sweep, corrected model pricing, Crucible reliability, gate-linter quote awareness
+- **v3.24.0–v3.24.1** (2026-07-14) — Grok Build as a first-class CLI worker, with a streaming-json parser verified against real output
+- **v3.23.0** (2026-07-14) — Model catalog refresh: live GitHub Copilot + xAI Grok defaults
+- **v3.22.0–v3.22.4** (2026-06-09 to 2026-07-08) — Security, memory and orchestrator hardening plus the dependency-direction guard; gate-lint and deletion-slice hotfix; scope-contract parsing and scope-escape enforcement; self-repair meta-bug patches; consumer VERSION-file collision in self-update
+- **v3.21.0** (2026-05-23) — Forge-Master CTO defaults + audit tool
+- **v3.20.0** (2026-05-23) — `pforge self-update --verify` + capabilities-drift CI + metrics refresh
+- **v3.19.0** (2026-05-23) — Bug-fix skill integration + PostSliceCleanCode hook + installer hardening
+
+Previous: **v3.18.0** (2026-05-21) — Phase-SCIM-RBAC-BRIDGE: SCIM Group → RBAC Role mapping. Adds `auth/scim-rbac-bridge.mjs` with `resolveRolesFromScim` and `buildScimAssignments` — maps SCIM group memberships to RBAC roles, closing the provisioning loop between IdP group sync and authorization. Compatible with any SCIM 2.0 IdP (Okta, Entra). 22 new tests.
 
 Previous: **v3.17.0** — Phase-OKTA-SCIM: Okta Enterprise SCIM 2.0 provisioning. Adds `/scim/v2/` endpoints (14 routes) for user and group provisioning, `ScimStore` with optional `.forge/` persistence, bearer-token auth via `PFORGE_SCIM_TOKEN`, disabled-by-default safety. Compatible with Okta, Entra ID, and any SCIM 2.0 IdP. 39 new tests.
 

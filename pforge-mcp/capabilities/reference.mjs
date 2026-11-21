@@ -146,18 +146,23 @@ export const SYSTEM_REFERENCE = {
   },
 
   lifecycleHooks: {
-    description: "Automatic hooks that run during Copilot agent sessions",
+    description: "Automatic hooks that run during Copilot agent sessions and plan runs",
     hooks: {
       SessionStart: "Injects Project Principles, current phase, and forbidden patterns into context",
       PreToolUse: "Blocks file edits to paths listed in the active plan's Forbidden Actions",
       PostToolUse: "Auto-formats edited files, warns on TODO/FIXME/stub markers",
       Stop: "Warns if code was modified but no test run was detected in the session",
+      PreDeploy: "LiveGuard: runs forge_secret_scan and forge_env_diff before a deploy slice and blocks on severity high or above",
+      PostSlice: "LiveGuard: runs forge_drift_report after every slice commit and warns when the drift score falls below the threshold (advisory)",
+      PostSliceCleanCode: "Runs the clean-code delta after every slice commit (git post-commit) and warns when size, function-count, TODO or parameter-list metrics regress (advisory)",
+      PreAgentHandoff: "LiveGuard: injects drift, MTTR and open-incident context into the next agent's prompt in multi-agent mode (advisory)",
+      PostRun: "Auditor automation: invokes the auditor after a run, on failure and/or every N runs (hooks.postRun.invokeAuditor)",
     },
-    config: ".github/hooks/plan-forge.json",
+    config: ".github/hooks/plan-forge.json (session hooks); .forge.json hooks.* (LiveGuard and PostRun hooks)",
   },
 
   presets: {
-    available: ["dotnet", "typescript", "python", "java", "go", "swift", "azure-iac", "custom"],
+    available: ["dotnet", "typescript", "python", "java", "go", "swift", "rust", "php", "azure-iac", "custom"],
     description: "Stack-specific guardrail configurations with domain-relevant instruction files, agents, and prompts",
     counts: {
       dotnet: { instructions: 17, agents: 19, prompts: 15, skills: 8 },
@@ -168,7 +173,7 @@ export const SYSTEM_REFERENCE = {
   },
 
   executionModes: {
-    auto: "gh copilot CLI executes each slice with full project context and model routing",
+    auto: "The orchestrator executes each slice with full project context and model routing — through the Copilot SDK by default for Copilot-servable models (routing.copilotSdk: prefer), otherwise a CLI worker (gh copilot, claude, codex, grok)",
     assisted: "Human codes in VS Code Copilot; orchestrator prompts and validates gates",
     estimate: "Returns slice count, token estimate, and cost without executing",
     dryRun: "Parses and validates plan without executing",
@@ -196,9 +201,9 @@ export const SYSTEM_REFERENCE = {
     "Step 5 (Review Gate)": "Independent audit session — checks for drift, scope violations, and quality",
 
     // Execution
-    "Full Auto": "Execution mode where gh copilot CLI runs each slice automatically with no human intervention",
+    "Full Auto": "Execution mode where the orchestrator runs each slice automatically with no human intervention — Copilot SDK by default, or a CLI worker",
     "Assisted": "Execution mode where human codes in VS Code while orchestrator validates gates between slices",
-    "Worker": "The CLI process that executes a slice — usually gh copilot, with fallback to claude or codex CLI",
+    "Worker": "What executes a slice — a Copilot SDK session by default for Copilot-servable models, otherwise a CLI process (gh copilot, claude, codex or grok); reviewer-style roles can also use a direct API call",
     "DAG": "Directed Acyclic Graph — the dependency graph of slices. Determines execution order",
     "[P] tag": "Parallel-safe marker on a slice header. Enables concurrent execution with other [P] slices",
     "[depends: Slice N]": "Dependency marker. This slice waits for Slice N to complete before starting",

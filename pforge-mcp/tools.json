@@ -6939,7 +6939,7 @@
     ],
     "consumes": [
       ".forge/trajectories/",
-      ".forge/auto-skills/",
+      ".forge/skills-auto/",
       ".forge/brain/"
     ],
     "sideEffects": [

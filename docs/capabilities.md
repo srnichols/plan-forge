@@ -138,7 +138,7 @@ Anvil, Hallmark, Lattice, and the Sync families are exposed as both **MCP tools*
 
 | Mode | Flag | Worker | Description |
 |------|------|--------|-------------|
-| **Full Auto** | *(default)* | `gh copilot` CLI | Agent executes each slice with full project context |
+| **Full Auto** | *(default)* | Copilot SDK for Copilot-servable models (`routing.copilotSdk: prefer`), otherwise a CLI worker (`gh copilot`, `claude`, `codex`, `grok`) | Agent executes each slice with full project context |
 | **Grok Build** | `--worker grok` | `grok` CLI | Execute the whole plan via xAI's Grok Build agent. Dual auth: `grok` browser login (SuperGrok / X Premium+, flat subscription) or `XAI_API_KEY` (metered). Install: `irm https://x.ai/cli/install.ps1 \| iex`. To add Grok to a *quorum* instead of running the whole plan through it, use `--with-grok` (metered API) or `--with-grok-cli` (subscription). |
 | **Assisted** | `--assisted` | Human in VS Code | Orchestrator prompts, human codes, gates validate |
 | **Cloud Agent** | *(via `copilot-setup-steps.yml`)* | Copilot cloud agent | Cloud agent provisions environment, guardrails auto-load, MCP tools available |
@@ -158,8 +158,8 @@ Ten opt-in subsystems that turn deterministic slice execution into a closed rese
 | Subsystem | Level | Default | Config Key | Storage |
 |-----------|-------|---------|------------|---------|
 | **Reflexion retry context** | L7 | always on | *(none)* | in-memory |
-| **Trajectories** | L8 | always on | *(none)* | `.forge/trajectories/<slice>/*.md` |
-| **Auto-skill library** | L2 | always on | *(none, Phase-26 toggles)* | `.forge/auto-skills/*.md` |
+| **Trajectories** | L8 | always on | *(none)* | `.forge/trajectories/<plan>/slice-<n>.md` |
+| **Auto-skill library** | L2 | always on | *(none, Phase-26 toggles)* | `.forge/skills-auto/*.md` |
 | **Adaptive gate synthesis** | L6 | suggest | `runtime.gateSynthesis.mode` | stdout only (never mutates plans) |
 | **Plan postmortems** | L5 | always on | *(retention=10)* | `.forge/plans/<basename>/postmortem-*.json` |
 | **Cross-project federation** | L4-lite | off | `brain.federation.enabled` | read-only, absolute local paths only |

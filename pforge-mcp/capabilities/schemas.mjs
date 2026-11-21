@@ -375,7 +375,7 @@ export const CONFIG_SCHEMA = {
     pipelineVersion: { type: "string", description: "Pipeline version", default: "2.0" },
     templateVersion: { type: "string", description: "Plan Forge template version" },
     projectName: { type: "string", description: "Project name (used for OpenBrain memory scoping)" },
-    preset: { type: "string", enum: ["dotnet", "typescript", "python", "java", "go", "swift", "azure-iac", "custom"] },
+    preset: { type: "string", enum: ["dotnet", "typescript", "python", "java", "go", "swift", "rust", "php", "azure-iac", "custom"] },
     agents: { type: "array", items: { type: "string", enum: ["claude", "cursor", "codex"] }, description: "Configured agent adapters" },
     modelRouting: {
       type: "object",

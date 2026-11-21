@@ -2013,7 +2013,7 @@ export const TOOL_METADATA = {
     addedIn: "2.99.0",
     prerequisites: [],
     produces: [".github/copilot-memory-hints.md"],
-    consumes: [".forge/trajectories/", ".forge/auto-skills/", ".forge/brain/"],
+    consumes: [".forge/trajectories/", ".forge/skills-auto/", ".forge/brain/"],
     sideEffects: ["writes .github/copilot-memory-hints.md (additive, hash-deduped soft-sync)"],
     writesFiles: true,
     network: false,

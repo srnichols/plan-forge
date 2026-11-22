@@ -4,17 +4,18 @@ source: agent
 phaseId: Phase-64
 linkedBugs: []
 relatedIssues: []
+lockHash: 9708c7788e52af5be9c6ccfb147e8556b53fce8b54bfd7a9285b33fee57bec1a
 ---
 # Phase-64: LEARNING-LOOP — Evidence-grade model routing and asset tuning from your own accepted slices, a standalone gate grader, and training readiness
 
-> **Status**: 📋 **DRAFT 2026-11-21** — Step-2 hardening required before `pforge run-plan`. Required Decisions **D1–D10 are proposed and wait for owner approval**: D1–D4, D7, D9 and D10 before Slice 1, D8 before Slice 7, **D5 before Slice 10** and **D6 before Slice 12** (D6 proposes skipping Milestone E for now).
+> **Status**: 🧱 **HARDENED 2026-11-22** — all Required Decisions D1–D10 are resolved and owner-approved exactly as drafted. D6 is an approved **skip for Milestone E**, so Slice 12 remains a deferred, skippable specification and is not an approved build.
 > **Tracks**: `pforge-mcp/grade.mjs` (new), `pforge-mcp/bench/` (new), `pforge-mcp/asset-scan/` (new), `pforge-mcp/train/` (new), `pforge-mcp/foundry/train.mjs` (new, optional), `pforge.ps1` / `pforge.sh` (new `grade`, `bench`, `assets` and `train` commands), `pforge-mcp/capabilities/schemas.mjs`, `docs/**`.
 > **Pipeline**: Specify ✅ (this doc) → Harden ⏳ → Execute → Review → Ship
 > **Depends on**: Phase-63 Slice 12 (the shared `pforge-mcp/redaction.mjs`). Slice 12 of this plan also needs Phase-63 Slice 13 (`pforge-mcp/foundry/client.mjs`) and a merged Principle 7 amendment (P63-D1). Both plans edit `pforge.ps1`, `pforge.sh` and `pforge-mcp/capabilities/schemas.mjs`: run Phase-63 first or rebase. Nothing here changes a default; every new command is opt-in.
 > **Manual steps**: Slice 4 task 8 (a first real replay with the cheapest model, to record cost, the instruction-load probe and any contamination flag) and Slice 12 task 2 (a go/no-go spike on a real Foundry deployment) need a human. They are labelled **MANUAL (operator)**: the agent prepares everything, writes a handoff note, and stops; no gate depends on them.
-> **Cost estimate** (`forge_estimate_quorum`, 2026-11-21, historical calibration; re-run after hardening): auto **$6.95** (13/13 slices quorum, recommended) · speed $6.95 · power $92.92 · off $0.20. The 25 % budget stop condition is measured against the mode actually chosen. This is the cost of **building** the phase. What a bench run costs is a separate, per-run figure that `pforge bench run` prints from `estimateSlice` before it spends anything (D2).
-> **Session breaks**: recommended after Slice 3 (the case store), Slice 5 (statistics), Slice 6 (models), Slice 9 (assets), Slice 11 (training readiness) and Slice 12; resume with `pforge run-plan --resume-from <n>`.
-> **Session budget**: 13 slices in 6 milestones. Milestones B, C, D and E can each be skipped without breaking the rest: Milestone A is the foundation, and Slices 9 and 12 are optional inside their milestones.
+> **Cost estimate** (`forge_estimate_quorum`, 2026-11-22, historical calibration, post-hardening): auto **$6.41** (12 executable slices under approved D6's skip, recommended) · speed $6.41 · power $85.76 · off $0.18. The 25 % budget stop condition is measured against the mode actually chosen. This is the cost of **building** the phase. What a bench run costs is a separate, per-run figure that `pforge bench run` prints from `estimateSlice` before it spends anything (D2).
+> **Session breaks**: required after Slice 3 (the case store), Slice 5 (statistics), Slice 6 (models), Slice 9 (assets, if built), Slice 11 (training readiness), and before closure Slice 13; commit each completed slice, start a fresh session, and resume with `pforge run-plan --resume-from <n>`.
+> **Session budget**: 13 numbered slices in 6 milestones, 12 executable slices for this approval state. Slice 12 is deferred by approved D6; Slice 9 remains optional but buildable. Milestones B, C and D can each be skipped only through a later owner amendment.
 
 ---
 
@@ -22,12 +23,26 @@ relatedIssues: []
 
 Lift the hold only when all of these are true:
 
-- [ ] Owner decisions recorded for **D1–D4, D7, D9 and D10** (before Slice 1), **D8** (before Slice 7), **D5** (before Slice 10) and **D6** (before Slice 12; its proposed answer is "skip").
-- [ ] **Phase-63 Slice 12 is shipped**: `pforge-mcp/redaction.mjs` exists. Slices 1, 4, 9 and 10 import it. Slice 12 of this plan additionally needs Phase-63 Slice 13 and a merged P63-D1.
-- [ ] Work happens on a feature branch off `planning/main`, and `git status` is clean.
+- [x] Owner decisions recorded for D1–D10 on 2026-11-22 exactly as drafted; D6 approves **skip Milestone E** and does not approve its build.
+- [ ] **Phase-63 Slice 12 is shipped**: `pforge-mcp/redaction.mjs` exists. Executable Slices 1, 4, 9 and 10 import it.
+- [x] Work happens on `docs/sync-docs-and-phase-63-plan`, whose merge base is `origin/planning/main` and which was nine commits ahead / zero behind at hardening time.
+- [ ] Before Slice 1, confirm `git status` has no tracked changes (the explicitly ignored untracked ebook is not plan work).
 - [ ] No other in-flight plan edits `pforge.ps1`, `pforge.sh` (the command dispatch) or `pforge-mcp/capabilities/schemas.mjs`. Phase-63 does: run it first or rebase.
-- [ ] After any edit to a slice's scope, gate or the Forbidden list, recompute `lockHash` (step2-harden-plan.prompt.md, "lockHash — Drift Protection"); this draft carries none.
+- [x] `lockHash` was recomputed with the repository parser after the final scope, gate and Forbidden edits.
 - [ ] Prior postmortems: none exist for this plan (`.forge/plans/Phase-64-LEARNING-LOOP-PLAN/` absent): first execution.
+- [ ] Executor invocation excludes no executable slice unexpectedly: parser output must contain Slices 1–11 and 13, while the deferred Slice 12 heading remains outside the executable slice syntax.
+
+## Read-First Safety Contract
+
+Read **Scope Contract → Forbidden** and **Stop Conditions** before Slice 1 and at every re-anchor. Scope expansion, secret leakage, unauthorized spend, solution leakage, or a failed build/test gate halts execution; a passing gate or `lockHash` is never approval evidence.
+
+## Scope Contract — Read First
+
+Execute only the listed Scope Contract and active slice `**Files**`; Deferred Slice 12 is outside the executable scope. Any needed scope expansion or attempt to implement the approved D6 skip stops the run for plan revision. The detailed, authoritative `## Scope Contract` below also constrains `lockHash`.
+
+## Stop Conditions — Read First
+
+Stop on build/test failure, scope violation, secret/security breach, unauthorized spend, solution leakage or main-repository mutation, insufficient evidence, approval/contract drift, or budget overrun. Preserve evidence and follow the matching recovery in the detailed `## Stop Conditions` below.
 
 ## Raw Idea
 
@@ -82,6 +97,21 @@ Plan Forge already has several things that look like parts of this. "Keep" means
 | A14 | Foundry training facts, re-verified on Microsoft Learn on 2026-11-21: Managed Training offers model-specific SFT, DPO and RFT (plus distillation through teacher-generated SFT data); Programmed Training (preview) needs explicit access approval and lets you control losses, rewards and rollouts; training types are Standard (regional), Data zone (US only), Global (data and weights are copied to the region where training runs, no residency) and Developer (idle capacity, preemptible, no residency); **`MAI-Code-1.1-Flash` (preview): Managed Training RFT only, Programmed Training not supported, Global and Developer training only, serverless deployment**; Programmed Training is supported for some open-weight models (`Muse-Glimmer-30B`, `Qwen3.x`, `gpt-oss`); Python RFT graders "run in a constrained runtime without network access". **Research-reported, not re-verified**: prices, the OpenAI-model tuning retirement schedule, RL Environments, Licensed Weights | https://learn.microsoft.com/azure/foundry/fine-tuning/overview (supported models, training types); https://learn.microsoft.com/azure/foundry/openai/how-to/reinforcement-fine-tuning (graders); https://learn.microsoft.com/azure/foundry/fine-tuning/programmed-training/overview (fetched 2026-11-21) | true for the cited rows. Slices 11 and 12 re-verify and stop on a difference |
 | A15 | A real slice costs real money: in run `2026-10-03T05-43-48-689Z_Phase-UPDATE-CORE-PLAN` two slices on `claude-sonnet-5.5` cost $1.71 and $1.41 and took about 12 minutes each. A comparison multiplies that by cases × variants × repeats, which is why spend needs `--yes` and a budget (D2). Observed from run artifacts, not an estimate | `.forge/runs/2026-10-03T05-43-48-689Z_Phase-UPDATE-CORE-PLAN/summary.json` | true |
 
+## Domain Language
+
+**Ref**: `L-002@r1` — this `## Domain Language` section. **Owner**: srnichols. **Status**: approved with the plan on 2026-11-22.
+
+| Term | Meaning in this plan | Allowed aliases / invariant |
+|---|---|---|
+| accepted slice | A passed slice result with committed solution metadata usable as a benchmark candidate | Not every accepted slice becomes a case |
+| case | One frozen, validated `(baseSha, solutionSha, gate, plan, slice)` benchmark record | Gate must fail at base and pass twice at solution |
+| replay clone | Disposable local clone at the base commit with the answer object proven unreachable | Never a git worktree or the main repository |
+| grade | Independent execution of the frozen slice gates through the orchestrator's own gate function | A missing/manual gate is exit 2, never pass |
+| contaminated / suspected | Evidence that the worker may have learned hidden solution context | Detection is reported; complete prevention against a privileged adversarial worker is not claimed |
+| proposal | Hash-checked recommendation artifact that is never auto-applied | `pforge bench apply --yes` is the only writer |
+| held-out plan | A plan partition excluded from training by the stable D5 hash rule | Available to evaluate a trained model |
+| skipped slice | A numbered specification deliberately outside the approved executable DAG | Phase-64 Slice 12 is skipped by `D6@r1`, not built |
+
 ## Scope Contract
 
 ### In Scope
@@ -124,6 +154,8 @@ Plan Forge already has several things that look like parts of this. "Keep" means
 - **Do not** land this plan on `master` (branch model).
 
 ## Shared Contract
+
+**Contract register and approval.** Contracts below are revision 1 (`C-101@r1`–`C-104@r1`), owned by srnichols, and accepted as part of owner approval of D1–D10 on 2026-11-22. D6 approves no build for C-104@r1 today; its Slice 12 uses are dormant and must be re-approved before activation.
 
 **Configuration (additive, all optional; every default preserves today's behaviour)**
 
@@ -180,20 +212,46 @@ pforge train submit --export <id> --model <base> [--apply]      pforge train sta
 
 **New files**: `pforge-mcp/grade.mjs`, `pforge-mcp/bench/{clone,cases,run,probe,stats,report,proposals,ablate,rewrite,cli}.mjs`, `pforge-mcp/asset-scan/{inventory,checks,cli}.mjs`, `pforge-mcp/train/{export,check,cli}.mjs`, `pforge-mcp/foundry/train.mjs`, `docs/LEARNING-LOOP.md`, `docs/integrations/foundry-training.md`.
 
+| Ref | Boundary and exact semantics | Decision Refs | Failures / side effects / lifecycle | Compatibility and conformance |
+|---|---|---|---|---|
+| `C-101@r1` | Grader + CLI exit/result envelope; direct shells delegate to Node modules | `D7@r1`, `D9@r1` | Exit 0 pass, 1 gate fail, 2 cannot grade; no gate/manual gate cannot pass; output tails bounded/redacted | Slice 1 parity tests against `runSliceGates` |
+| `C-102@r1` | Case, replay result, clone isolation, spend environment and persisted `.forge/bench` shapes | `D1@r1`–`D3@r1`, `D10@r1` | Hard leak stop; source snapshot unchanged; `errored` excluded; no spend without `--yes`+budget | Slices 2–5 negative controls, snapshot, spend and cluster-stat gates |
+| `C-103@r1` | Proposal, asset scan, apply semantics and training row/export split | `D3@r1`–`D5@r1`, `D8@r1` | Proposals never auto-write; fail-closed redaction; held-out rows never exported; governed paths refused | Slices 6–11 hash-check, content/evaluation and redaction tests |
+| `C-104@r1` | Deferred Foundry training submit/status boundary | `D5@r1`, `D6@r1` | Dormant; if later activated, dry run by default, lazy import, no dependency, `Unavailable` not success | No executable conformance for this approval state; deferred Slice 12 requires a new owner go decision |
+
+The boundaries hide git-object isolation, replay/frozen-gate grading, cluster statistics, proposal hash checks, asset inventory, and training-data filtering. Callers get a small CLI result, case, verdict, proposal, or facts-only report instead of reproducing these policies. Private statistical or file helpers do not need separate contracts.
+
 ## Required Decisions
 
 | # | Decision | Proposed resolution | Status |
 |---|---|---|---|
-| D1 | **Replay isolation.** Disposable local clones, not `git worktree`. A worktree shares the object database, refs and reflog with the main repository, so a worker could `git log --all` its way to the solution; the existing competitive worktrees are safe only because a live race has no hidden answer. | `git clone --local --no-checkout` into `bench.workRoot` (outside the working tree), check out a named branch at the base commit, remove every remote, delete every other ref, expire the reflog, prune unreachable objects, then **assert** the solution commit is gone (`git cat-file -e` must fail). `PFORGE_RUN_ISOLATION=none`. Clones are deleted after each replay unless `--keep`. A leak is a hard stop. Residual channels the clone cannot close (the worker runs with the user's privileges; the cross-session store, A13) are **detected and reported** (`contamination: "suspected"`), never claimed prevented. | Proposed — owner approval requested |
-| D2 | **Spend control.** | Every spending command is a dry run by default and prints an estimate from `estimateSlice`. Spending needs `--yes` **and** `--budget <usd>`; actual cost is summed after every replay and the run stops at the cap and refuses to start a replay whose estimate exceeds what is left. Replays are serial. `bench.repeats` defaults to **1**, because a replay costs on the order of $1–2 and 12 minutes (A15); more repeats trade money for noise and are an explicit choice. Runs are resumable. | Proposed — owner approval requested |
-| D3 | **Evidence thresholds.** | Statistics are plain JavaScript with no dependency and no randomness: a **cluster-robust estimate** in which the unit is the plan (slices of one plan share context, so they are not independent). For the paired per-case difference `d` (b − a) with K plans and N cases the estimate is the mean of `d`, its variance comes from the per-plan residuals (the standard linearized estimator for cluster samples), and the interval uses Student's t on K − 1 degrees of freedom, which stays honest with few plans where a bootstrap would be too narrow. Verdicts: `insufficient-evidence` when cases are below `bench.minCases` (20) **or** plans below `bench.minPlans` (5), with counts only and no interval claim; otherwise `b-better` (interval above 0), `a-better` (below 0), `equivalent` (interval inside ± `bench.margin`, 0.10) or `inconclusive`. `casesNeeded = ceil((1.645 × max(sd, 0.3) / margin)²)` uses a standard-deviation floor of 0.3, so a run where both arms pass everything cannot claim `equivalent` or non-inferiority from a handful of cases that happen to agree: `equivalent` and `bNonInferior` (lower bound at least −margin) both also require `cases ≥ casesNeeded`. A **routing proposal** needs `b-better`, or `bNonInferior` with the interval of the cost-per-accepted-slice difference entirely below 0. The report always says how many cases would resolve the question and what the verdict does **not** show. | Proposed — owner approval requested |
-| D4 | **Proposals only; applying is explicit.** | Evidence produces a proposal file, never an edit. `pforge bench apply <proposal>` prints the exact diff by default; with `--yes` it re-validates the evidence, refuses a stale target (`beforeSha256` mismatch) or a governed path (D8), writes atomically (tmp + rename), **never commits** and logs to `.forge/bench/applied.jsonl`. A routing proposal edits `.forge.json` `modelRouting.execute` only. | Proposed — owner approval requested |
-| D5 | **Training data policy** (approve before Slice 10). | Per-project only; no pooling across projects. Rows come only from validated bench cases. A stable **held-out partition** (plans whose `sha256(<plan path>)` falls in the first 20 % of 100 buckets) is never exported, so a tuned model can be judged with `bench run --held-out`. Redaction is **fail-closed**: a row where the shared `redactText` changes anything is dropped. Excluded files: `.env*`, key and certificate files, `secrets.*`, lockfiles, binaries, generated and vendored paths. Content is written only with `--include-content`; the default writes counts and a manifest. `--min-examples` defaults to 100. The check and the guide state the residency caveat (Global and Developer training copy data and weights to another region) and that the owner must confirm the code may be sent to the chosen service. | Proposed — owner approval requested |
-| D6 | **Training adapter go or no-go** (decide before Slice 12). | **Skip Milestone E for now.** Reasons: MAI-Code-1.1-Flash supports only Managed RFT with Python graders that cannot run repository gates (A14); a tuned model must also be usable as a Plan Forge worker, which is unproven; tuned deployments carry hosting costs; and P63-D1 must be merged first. Revisit when P63-D1 is merged **and** one of: a supported model has Programmed Training and an owner names it with a budget; MAI RFT supports a grader that can run repository tests; or RL Environments reach general availability. Slice 12 stays in the plan as a small, ready, optional spike so a later "go" needs no re-planning. | Proposed — owner approval requested (answer: skip) |
-| D7 | **Surface.** | CLI only: no MCP tool, no hub event, no dashboard tile. These commands are long-running, spend money and produce large artifacts, which suit a CLI and not the agent-facing tool surface (ACI); the tool count stays 107. An MCP wrapper can follow real use. | Proposed — owner approval requested |
-| D8 | **Which assets may be optimized.** | Only `.github/copilot-instructions.md`, `.github/instructions/**`, `.github/skills/**` and `.forge/skills-auto/**`. Never code, plans, hooks, agent definitions or their `tools:` lists, `AGENTS.md`, `.forge.json` (other than a routing proposal's `modelRouting.execute`), or `docs/plans/PROJECT-PRINCIPLES.md`. A file the user has edited is "customized" to `pforge update` (kept, not overwritten), so an applied proposal survives updates (`update-plan.mjs`, `NEVER_UPDATE` and the guard). | Proposed — owner approval requested |
-| D9 | **CLI names.** | `grade`, `bench`, `assets` and `train` (A9). `scan`, `optimize` and `eval` stay unused: `eval` belongs to Phase-63, and the others would imply behaviour this phase does not have. | Proposed — owner approval requested |
-| D10 | **Instruction-load validity and folder trust.** | A bench clone is not a folder the user ever trusted. `pforge bench probe` plants two canaries (`.github/copilot-instructions.md` and an `applyTo: "**"` instruction file) in a throwaway repository under the work root and checks whether the worker's reply contains them. `bench run` runs the probe once per distinct worker and model and stores the result; if neither canary loads it requires `--allow-no-instructions` (results then describe runs without project instructions), and `bench ablate` and `bench rewrite` **refuse** regardless, because measuring an instruction that never reaches the worker measures nothing. This phase does not change folder trust (P63-D12 stays deferred); it tells the operator what the probe found and what they could change in their own Copilot configuration. | Proposed — owner approval requested |
+| D1 | **Replay isolation.** Disposable local clones, not `git worktree`. A worktree shares the object database, refs and reflog with the main repository, so a worker could `git log --all` its way to the solution; the existing competitive worktrees are safe only because a live race has no hidden answer. | `git clone --local --no-checkout` into `bench.workRoot` (outside the working tree), check out a named branch at the base commit, remove every remote, delete every other ref, expire the reflog, prune unreachable objects, then **assert** the solution commit is gone (`git cat-file -e` must fail). `PFORGE_RUN_ISOLATION=none`. Clones are deleted after each replay unless `--keep`. A leak is a hard stop. Residual channels the clone cannot close (the worker runs with the user's privileges; the cross-session store, A13) are **detected and reported** (`contamination: "suspected"`), never claimed prevented. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D2 | **Spend control.** | Every spending command is a dry run by default and prints an estimate from `estimateSlice`. Spending needs `--yes` **and** `--budget <usd>`; actual cost is summed after every replay and the run stops at the cap and refuses to start a replay whose estimate exceeds what is left. Replays are serial. `bench.repeats` defaults to **1**, because a replay costs on the order of $1–2 and 12 minutes (A15); more repeats trade money for noise and are an explicit choice. Runs are resumable. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D3 | **Evidence thresholds.** | Statistics are plain JavaScript with no dependency and no randomness: a **cluster-robust estimate** in which the unit is the plan (slices of one plan share context, so they are not independent). For the paired per-case difference `d` (b − a) with K plans and N cases the estimate is the mean of `d`, its variance comes from the per-plan residuals (the standard linearized estimator for cluster samples), and the interval uses Student's t on K − 1 degrees of freedom, which stays honest with few plans where a bootstrap would be too narrow. Verdicts: `insufficient-evidence` when cases are below `bench.minCases` (20) **or** plans below `bench.minPlans` (5), with counts only and no interval claim; otherwise `b-better` (interval above 0), `a-better` (below 0), `equivalent` (interval inside ± `bench.margin`, 0.10) or `inconclusive`. `casesNeeded = ceil((1.645 × max(sd, 0.3) / margin)²)` uses a standard-deviation floor of 0.3, so a run where both arms pass everything cannot claim `equivalent` or non-inferiority from a handful of cases that happen to agree: `equivalent` and `bNonInferior` (lower bound at least −margin) both also require `cases ≥ casesNeeded`. A **routing proposal** needs `b-better`, or `bNonInferior` with the interval of the cost-per-accepted-slice difference entirely below 0. The report always says how many cases would resolve the question and what the verdict does **not** show. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D4 | **Proposals only; applying is explicit.** | Evidence produces a proposal file, never an edit. `pforge bench apply <proposal>` prints the exact diff by default; with `--yes` it re-validates the evidence, refuses a stale target (`beforeSha256` mismatch) or a governed path (D8), writes atomically (tmp + rename), **never commits** and logs to `.forge/bench/applied.jsonl`. A routing proposal edits `.forge.json` `modelRouting.execute` only. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D5 | **Training data policy** (approve before Slice 10). | Per-project only; no pooling across projects. Rows come only from validated bench cases. A stable **held-out partition** (plans whose `sha256(<plan path>)` falls in the first 20 % of 100 buckets) is never exported, so a tuned model can be judged with `bench run --held-out`. Redaction is **fail-closed**: a row where the shared `redactText` changes anything is dropped. Excluded files: `.env*`, key and certificate files, `secrets.*`, lockfiles, binaries, generated and vendored paths. Content is written only with `--include-content`; the default writes counts and a manifest. `--min-examples` defaults to 100. The check and the guide state the residency caveat (Global and Developer training copy data and weights to another region) and that the owner must confirm the code may be sent to the chosen service. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D6 | **Training adapter go or no-go**. | **Skip Milestone E for now.** Slice 12 remains a deferred, skippable specification and is not approved for implementation. Revisit only when P63-D1 is merged and a trigger in the original proposal is met; activation requires a new owner decision. | **Approved "skip" exactly as proposed** — owner srnichols, 2026-11-22 |
+| D7 | **Surface.** | CLI only: no MCP tool, no hub event, no dashboard tile. These commands are long-running, spend money and produce large artifacts, which suit a CLI and not the agent-facing tool surface (ACI); the tool count stays 107. An MCP wrapper can follow real use. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D8 | **Which assets may be optimized.** | Only `.github/copilot-instructions.md`, `.github/instructions/**`, `.github/skills/**` and `.forge/skills-auto/**`. Never code, plans, hooks, agent definitions or their `tools:` lists, `AGENTS.md`, `.forge.json` (other than a routing proposal's `modelRouting.execute`), or `docs/plans/PROJECT-PRINCIPLES.md`. A file the user has edited is "customized" to `pforge update` (kept, not overwritten), so an applied proposal survives updates (`update-plan.mjs`, `NEVER_UPDATE` and the guard). | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D9 | **CLI names.** | `grade`, `bench`, `assets` and `train` (A9). `scan`, `optimize` and `eval` stay unused: `eval` belongs to Phase-63, and the others would imply behaviour this phase does not have. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+| D10 | **Instruction-load validity and folder trust.** | A bench clone is not a folder the user ever trusted. `pforge bench probe` plants two canaries (`.github/copilot-instructions.md` and an `applyTo: "**"` instruction file) in a throwaway repository under the work root and checks whether the worker's reply contains them. `bench run` runs the probe once per distinct worker and model and stores the result; if neither canary loads it requires `--allow-no-instructions` (results then describe runs without project instructions), and `bench ablate` and `bench rewrite` **refuse** regardless, because measuring an instruction that never reaches the worker measures nothing. This phase does not change folder trust (P63-D12 stays deferred); it tells the operator what the probe found and what they could change in their own Copilot configuration. | **Approved exactly as proposed** — owner srnichols, 2026-11-22 |
+
+### Decision Ledger
+
+Revision 1 is the only accepted revision. No TBD remains. D6 is an approved skip, not a deferral of approval or permission to execute Slice 12.
+
+| Ref | Choice / alternatives rejected | Rationale / evidence | Owner and approval evidence | Dependencies / revisit trigger | Affected contracts / slices |
+|---|---|---|---|---|---|
+| `D1@r1` | Sanitized disposable clone, not worktree | A12/A13 prove worktree leakage and residual channels | srnichols, 2026-11-22, "approve all exactly as drafted" | none | `C-102@r1`; S2–S4 |
+| `D2@r1` | Serial, dry-run-first spend with `--yes`+budget | A15 cost evidence | srnichols, 2026-11-22 | none | `C-102@r1`; S4–S12 |
+| `D3@r1` | Cluster-robust plan-level statistics and evidence minimums; reject case-level independence/bootstrap overclaim | D3 rationale, A15 and paired case design | srnichols, 2026-11-22 | C-102 case quality | `C-102@r1`/`C-103@r1`; S3, S5–S8 |
+| `D4@r1` | Proposal-only, explicit hash-checked apply; reject auto-apply | Scope/privacy and irreversible-write guard | srnichols, 2026-11-22 | D8 governed-path list | `C-103@r1`; S6, S8–S9 |
+| `D5@r1` | Per-project, held-out, fail-closed export; reject pooled/scrubbed rows | Privacy, patch integrity, A14 residency evidence | srnichols, 2026-11-22 | Phase-63 redaction from S12 | `C-103@r1`/`C-104@r1`; S10–S11 |
+| `D6@r1` | **Skip Milestone E / Deferred Slice 12**; reject current training-adapter implementation | A14 limitations, unproven worker compatibility, hosting cost, P63-D1 effective-date dependency | srnichols, 2026-11-22, explicit approved skip | Revisit only on the proposal's named capability/model/budget triggers, then take a new owner approval | `C-104@r1`; Deferred Slice 12 only |
+| `D7@r1` | CLI only; reject MCP/dashboard surfaces | ACI and long-running/spend-bearing workload | srnichols, 2026-11-22 | none | `C-101@r1`; all executable slices |
+| `D8@r1` | Restrict optimization to approved guidance assets; reject code/plans/hooks/agents/principles changes | Governance and `NEVER_UPDATE` evidence | srnichols, 2026-11-22 | asset inventory | `C-103@r1`; S6–S9 |
+| `D9@r1` | Reserve `grade`, `bench`, `assets`, `train`; reject names that imply more | A9 and Phase-63 `eval` ownership | srnichols, 2026-11-22 | none | `C-101@r1`; S1, S3, S7, S10 |
+| `D10@r1` | Probe instruction loading; refuse ablation/rewrite on failed probe; reject claiming asset effects without evidence | A11 uncertainty and A13 residual channels | srnichols, 2026-11-22 | P63-D12 remains deferred; revisit trust config separately | `C-102@r1`/`C-103@r1`; S4, S8–S9 |
 
 ## Acceptance Criteria
 
@@ -248,8 +306,12 @@ Milestone F:  S1–S11 ─▶ S13
 **Depends On**: none
 **Requires**: Phase-63 Slice 12 shipped (`pforge-mcp/redaction.mjs`; see Execution Hold)
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-101@r1` (`## Shared Contract`, grader envelope)
+**Decision Refs**: `D7@r1`, `D9@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; grade, accepted slice)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Why this phase exists** item 3, **Assumptions** A3, A4, A8 and A9, **Scope Contract → Forbidden**, **Shared Contract → CLI**, Required Decisions D7 and D9, then this slice's Context Files. Read `_executeSliceRunGates` (exported as `runSliceGates`) in `pforge-mcp/orchestrator/run-plan.mjs`, `pforge-mcp/orchestrator/gate-runner.mjs`, `isManualGateSlice` in `pforge-mcp/orchestrator/plan-parser.mjs`, and `pforge-mcp/testbed/cli-happypath.mjs` with its two dispatch blocks. Treat the plan sections as binding; on conflict stop and report. Confirm that importing `run-plan.mjs` starts no server, opens no port and writes no file; if it does, stop and report a blocker.
 2. New `pforge-mcp/grade.mjs`, a library function `gradeSlice({ plan, slice, cwd, base, gate })` plus the CLI `pforge grade --plan <file> --slice <n> [--cwd <dir>] [--base <sha>] [--json]`. It parses the plan with `parsePlan` and finds the slice. An optional `gate` (an array of gate command lines) replaces the plan's gate: that is how Slice 4 grades against a case's **frozen** lines, and the CLI does not expose it. **A slice with no validation gate, or a manual-gate slice, cannot be graded: exit 2 with a message, never a pass** (the orchestrator treats "no gate" as success, A4, and a grader must not). Otherwise it imports `runSliceGates` from `run-plan.mjs` on first use (so usage errors and `--help` stay instant) and calls `runSliceGates({ slice, cwd, sliceStartHead: base ?? null })`: the orchestrator's own function, so a grade means exactly what the orchestrator means by a pass (every gate line through the allow-list and timeout, then the impact gate when `--base` is given). Result: `{ passed, failedCommand, exitCode, gate: { lines, ran }, impact: { ran, success, tests (at most 20), truncated }, durationMs, message }`, every output tail at most 2 KB and passed through `redactText` from `pforge-mcp/redaction.mjs`. Exit codes: 0 passed, 1 failed, 2 cannot grade (plan or slice not found, no gate, manual gate, gate blocked by the allow-list, bad `--cwd`).
 3. `--cwd` is resolved with `path.resolve`, must be an existing directory (default: the project root, supplied by the shell wrapper) and the plan path is resolved against it unless it is absolute.
@@ -272,8 +334,12 @@ node pforge-mcp/server.mjs --check
 
 **Depends On**: none
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`
+**Contract Refs**: `C-102@r1` (`## Shared Contract`, clone isolation)
+**Decision Refs**: `D1@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; replay clone, contaminated)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A10, A12 and A13, **Scope Contract → Forbidden**, Required Decision D1, **Security Posture** 1, 3 and 7, then this slice's Context Files. Read `pforge-mcp/worktree-manager.mjs` (`gitLongPathArgs`, `sanitizeComponent`) and the dirty-state helpers in `pforge-mcp/orchestrator/git-safety.mjs`. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/clone.mjs`; every git call is `spawnSync("git", [...args])` with `gitLongPathArgs()`, never a shell string:
    - `resolveWorkRoot(projectDir, config)`: default `<os tmp>/pforge-bench/<12 hex of sha256(projectDir)>`; refuses a work root that is not absolute or that sits inside the project's working tree (test runners and indexers would scan the clones).
@@ -295,8 +361,12 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/bench/clone.mjs","utf8")
 
 **Depends On**: Slice 2
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-102@r1` (`## Shared Contract`, Case)
+**Decision Refs**: `D1@r1`, `D3@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; accepted slice, case, held-out plan)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A1, A2, A3, A7, A8 and A9, **Scope Contract → Forbidden**, Required Decisions D1 and D3, **Shared Contract → Case**, then this slice's Context Files. Read a real `slice-<n>.json` and `run.json` under `.forge/runs/`, `pforge-mcp/bench/clone.mjs`, `parseSlices` and `isManualGateSlice` in `pforge-mcp/orchestrator/plan-parser.mjs`, and `coalesceGateLines` in `pforge-mcp/orchestrator/gate-runner.mjs`. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/cases.mjs`, discovery. A candidate is a `.forge/runs/*/slice-*.json` with `status === "passed"` and `autoCommit.committed === true`. Resolve the commits per A1: the solution is `autoCommit.sha`, and the base is the parent of `absorbedCommits[0].sha` when any commits were absorbed and `<sha>^` otherwise. `raceDetected` is informational and does not exclude a slice (for a worker commit it only means more than one commit); what matters is that both commits exist (`sha-missing`), that the range is a linear chain (`git rev-list --merges <base>..<solution>` is empty, otherwise `not-linear`) and that a base can be resolved (`ambiguous-commits`). The plan path from `run.json` (absolute, possibly a Windows path) becomes a repo-relative POSIX path, and the slice is read from the plan **as it was at the base commit** (`git show <base>:<plan>`; `plan-missing-at-base`) with `parseSlices`; a slice with no gate (`no-gate`) or a manual gate (`manual-gate`) is excluded. The frozen gate is `coalesceGateLines(slice.validationGate)`, and `sliceHash` is the sha256 of the slice's tasks, scope and gate text. The module also exports `isHeldOut(plan, percent = 20)`, true when `parseInt(sha256(<plan path>).slice(0, 8), 16) % 100` is below `percent`: the stable held-out partition of D5, used by `bench run --held-out` (Slice 4) and `train export` (Slice 10).
 3. In the same module, `checkCaseHealth`, run on **one verification clone** that no worker ever sees: check out the base (and run `bench.setupCommand` if set); the orchestrator dry run (`node <repo>/pforge-mcp/orchestrator.mjs --run <plan> --only-slices <n> --dry-run --manual-import`) must succeed (`replay-preflight-failed` otherwise, which catches lock-hash drift and unrunnable gates); run the frozen gate, which **must fail** (`gate-passes-at-base`: a gate that already passes cannot tell a solution from nothing); check out the solution (re-running setup when a lockfile differs); the gate **must pass twice** (`gate-fails-at-solution`, `flaky-gate`). Gate lines run through `runGate`, so the allow-list and timeout apply (`setup-failed` and `timeout` are the remaining reasons). A passing case is written to `.forge/bench/cases/<caseId>.json` with its `health` block, its `diffstat` (`git diff --shortstat <base> <solution>`) and its `origin` (run id, model, attempts, cost and duration from the slice result); every excluded candidate goes to `.forge/bench/excluded.json` with its reason, so a rerun does not redo it.
@@ -320,8 +390,12 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/bench/cases.mjs","utf8")
 **Depends On**: Slice 3
 **Requires**: D2 and D10 approved
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-102@r1` (`## Shared Contract`, Replay result/CLI/store)
+**Decision Refs**: `D1@r1`, `D2@r1`, `D10@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; replay clone, grade, contaminated)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A2, A3, A5, A6, A10, A11, A13 and A15, **Scope Contract → Forbidden**, Required Decisions D1, D2 and D10, **Security Posture**, then this slice's Context Files. Read `estimateSlice` in `pforge-mcp/cost-service.mjs`, `pforge-mcp/secrets.mjs`, `pforge-mcp/orchestrator/run-isolation.mjs`, `_cliParseRunOptions` in `pforge-mcp/orchestrator/run-plan.mjs` and `pforge-mcp/orchestrator/worker-spawn.mjs` (how a worker finds its credentials). **Re-verify** whether the Copilot CLI and the SDK support an isolated config and session directory that keeps authentication, and how each decides folder trust; record what you checked and the date in the slice retro. If a supported isolated session store exists, use it for replays; if not, record the residual risk (A13) in the retro and in `docs/LEARNING-LOOP.md` (Slice 13). Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/run.mjs`, planning and spend control. A **variant** is `{ id, label, model?, worker?, quorum?, config?, assets? }`: `config` is a JSON object merged into the clone's `.forge.json`; `assets` is a list of `{ path, op: "remove" | "replace", content? }` restricted to D8's paths. `--variants` takes a comma list (`baseline` or a model name) or a JSON file with at most 10 variants. The plan is cases (a seeded sample of `--cases N`, default all; or `--held-out`, the cases of held-out plans per `isHeldOut` in `bench/cases.mjs`, D5) × variants × repeats (`--repeats`, default `bench.repeats`). Each replay is estimated with `estimateSlice` on the source plan, falling back to the case's recorded original cost, and the report says which. Without `--yes` **and** `--budget <usd>` the command prints the estimate and exits without spending (dry run is the default). Actual cost is summed after every replay; a replay whose estimate exceeds what is left is not started; the run stops at the cap with a clear message.
 3. In `run.mjs`, replay execution, serial:
@@ -352,8 +426,12 @@ node -e 'const p=JSON.parse(require("fs").readFileSync("pforge-mcp/package.json"
 
 **Depends On**: Slice 4
 **Context Files**: `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-102@r1` (`## Shared Contract`, Verdict)
+**Decision Refs**: `D3@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; case, proposal)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, Required Decision D3, **Shared Contract → Replay result** and **Verdict**, then this slice's Context Files. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/stats.mjs`, pure, deterministic functions with no I/O, no randomness and no dependency: `tQuantile(p, df)` (via the regularized incomplete beta function), `clusterMeanDifference(values, clusterOf, confidence)` returning `{ mean, se, ci, clusters, df }` with the cluster-robust estimator of D3 (per-plan totals `D_k`, residuals `e_k = D_k − mean × n_k`, variance `K/(K−1) × Σ e_k² / N²`, interval `mean ± t(K−1) × se`), `clusterRatioDifference(...)` for cost per accepted slice (the same estimator linearized for the difference of two ratios of totals), and `summarizeComparison({ a, b, config, confidence })`, where `confidence` defaults to 0.95 and Slice 8 passes an adjusted level, returning the Verdict object. A case's outcome is its mean pass over non-errored repeats; a case with only errored replays on either side is excluded and counted. Metrics: pass rate (difference and interval), first-pass rate (a replay that passed with `attempts === 1`), cost per accepted slice (the cost of non-errored replays, failures included, divided by accepted replays, per arm; the difference and its interval), median duration (descriptive, no interval). Verdict rules exactly as D3: `insufficient-evidence` below `bench.minCases` or `bench.minPlans` (counts only, no interval), otherwise `b-better`, `a-better`, `equivalent` or `inconclusive`; `casesNeeded = ceil((1.645 × max(sd, 0.3) / margin)²)` from the observed paired standard deviation, with `equivalent` and `bNonInferior` also requiring `cases ≥ casesNeeded`; a "ceiling" note in the message when both arms pass at least 95 % (the cases may be too easy to separate the variants); `mustPassRegressions` (cases that `a` passed in every repeat and `b` failed in every repeat, at most 10 with their titles); `errored` and `contaminationSuspected` counts; a plain-language `message` that also states what the verdict does **not** show (it measures these cases under these settings, with cold-start replays and the gate as the only judge).
 3. New `pforge-mcp/bench/report.mjs`: `pforge bench report [--run <id|latest>] [--json]` prints a per-variant table and each variant against the baseline (at most 10 variants and 10 regressions, with `truncated`), and writes `report.json` and `report.md` into the run directory. `pforge bench compare <runA> <runB> [--variant <id>]` compares the same variant across two runs, paired by case, which is the regression-benchmark use: after changing the orchestrator, a prompt or an asset, replay the baseline again and compare. Cases present in only one run are listed and ignored. An empty run explains itself.
@@ -375,8 +453,12 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/bench/report.mjs","utf8"
 
 **Depends On**: Slice 5
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-102@r1`, `C-103@r1` (`## Shared Contract`, Verdict/Proposal)
+**Decision Refs**: `D3@r1`, `D4@r1`, `D8@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; proposal)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A5, **Scope Contract → Forbidden**, Required Decisions D3, D4 and D8, **Shared Contract → Proposal**, then this slice's Context Files. Read `MODEL_PRICING` in `pforge-mcp/cost-service.mjs`, `isRecommendableModel` and `retirementDate` in `pforge-mcp/copilot-models.mjs`, `recommendModel` in `pforge-mcp/orchestrator/model-scoring.mjs` (the observational rule this evidence supplements) and the `modelRouting` block in `pforge-mcp/capabilities/schemas.mjs`. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/proposals.mjs`. `buildModelVariants({ candidates, baseline })` makes one variant per candidate plus a baseline (the project's current `modelRouting.execute`, or `auto` when unset). A candidate must be known to `MODEL_PRICING` and pass `isRecommendableModel`; an unknown or retired candidate is refused with the reason. **No model name is hardcoded**: the operator names the candidates.
 3. In the same module `writeProposal({ kind, evidence, changes })` (generic: Slices 8 and 9 reuse it) and `proposeRouting(report, { config })`, which returns a proposal **only** under D3's rule (`b-better`, or `bNonInferior` with the interval of the cost-per-accepted-slice difference entirely below 0) and otherwise `{ proposal: null, why }` with the verdict, the counts and `casesNeeded`. A routing proposal changes `modelRouting.execute` in `.forge.json`, records its evidence (run id, verdict, intervals and confidence, cases, plans, cost difference, probe result, contamination count) and the `beforeSha256` of `.forge.json`, and is written to `.forge/bench/proposals/<id>.json`. Nothing else changes.
@@ -400,8 +482,12 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/bench/cli.mjs","utf8");f
 **Depends On**: none
 **Requires**: D8 approved
 **Context Files**: `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-103@r1` (`## Shared Contract`, asset scan/proposal)
+**Decision Refs**: `D7@r1`, `D8@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; proposal)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A6 and A8, **Scope Contract → Forbidden**, Required Decision D8, then this slice's Context Files. Read `NEVER_UPDATE` in `pforge-mcp/update-plan.mjs`, `listAutoSkills` in `pforge-mcp/memory.mjs`, `matchScopeGlob` in `pforge-mcp/orchestrator/scope-match.mjs`, `pforge-mcp/copilot-models.mjs`, `loadModelPerformance` and `aggregateModelStats` in `pforge-mcp/orchestrator/forge-io.mjs`, and what `pforge check` already validates about instruction files, so this scan adds checks about meaning and does not repeat checks about structure. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/asset-scan/inventory.mjs`: a read-only inventory of `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` (frontmatter `applyTo`, `description`), `.github/skills/**/SKILL.md`, `.github/agents/*.agent.md`, `.github/prompts/*.prompt.md` and `.forge/skills-auto/*.md`. Each entry is `{ path, kind, bytes, tokens, applyTo, alwaysLoaded }` with `tokens = ceil(characters / 4)` (an estimate, labelled as one) and `alwaysLoaded` true for the copilot-instructions file and any instruction whose `applyTo` is `**` or `**/*`. Files come from `git ls-files`, falling back to a bounded directory walk (skipping `node_modules`, `.git` and `.forge`) outside a git repository.
 3. New `pforge-mcp/asset-scan/checks.mjs`, pure functions over the inventory, the file list, the parsed plans and the config. Each finding is `{ rule, severity: "error" | "warning" | "info", path, line?, message, evidence }`:
@@ -432,8 +518,12 @@ node pforge-mcp/asset-scan/cli.mjs scan --json
 **Depends On**: Slice 5, Slice 7
 **Requires**: D8 and D10 approved
 **Context Files**: `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-103@r1` (`## Shared Contract`, asset/proposal boundary)
+**Decision Refs**: `D3@r1`, `D4@r1`, `D8@r1`, `D10@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; proposal, grade)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A6, A11 and A13, **Scope Contract → Forbidden**, Required Decisions D3, D8 and D10, then this slice's Context Files, and read `pforge-mcp/bench/run.mjs`, `pforge-mcp/bench/stats.mjs` and `pforge-mcp/bench/proposals.mjs`. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/ablate.mjs` and `pforge bench ablate [--assets <paths> | --top N] [--cases N] --budget <usd> [--yes]`. Candidates are D8 assets named with `--assets` or, with `--top` (default 5, at most 10), the largest always-loaded assets from the scan (Slice 7). Each candidate becomes a "remove this asset" variant, plus the baseline, run through `bench run`: no second harness. **It refuses to run unless the instruction probe (Slice 4) shows repository instructions load in the bench folder**, and says why: measuring an instruction the worker never sees measures nothing (D10); `--allow-no-instructions` does not override this.
 3. Multiple comparisons: with k assets compared, each removal is judged at an adjusted confidence of `1 − 0.05 / k` (Bonferroni) by calling `summarizeComparison` with its `confidence` argument. An asset whose removal is non-inferior at that level is a **removal candidate**; one whose removal makes the baseline better is reported as **needed**; otherwise **unknown (not enough evidence)**. Candidates are then **confirmed together**: one extra variant removes all candidates at once and is compared with the baseline, because assets interact. Only a confirmed combined removal produces an `asset-remove` proposal (through `writeProposal`; applied only by `bench apply --yes`), listing the always-loaded tokens it would remove and the evidence.
@@ -453,10 +543,14 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/bench/stats.mjs","utf8")
 
 **Depends On**: Slice 8
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-103@r1` (`## Shared Contract`, asset/proposal boundary)
+**Decision Refs**: `D3@r1`, `D4@r1`, `D8@r1`, `D10@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; proposal)
 
 This slice is optional: Milestone C is complete after Slice 8.
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, Required Decisions D4, D8 and D10, **Security Posture** 2, then this slice's Context Files. Find the existing way Plan Forge asks a model a single analysis question: `runAnalysisCli` and `analyzeWithQuorum` behind `pforge analyze` and `pforge diagnose`, and `spawnWorker` with an analysis role in `pforge-mcp/orchestrator/worker-spawn.mjs`. **If no existing entry point fits, stop and report**: this slice must not invent a second model-calling path. Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/bench/rewrite.mjs` and `pforge bench rewrite <asset> --budget <usd> [--yes]`: one D8 asset only (never an agent, plan, hook or governed file). A dry run by default; with `--yes` it asks an analysis-role model for **one** shorter rewrite, sending only the asset text through `redactText`, and the model call counts against the budget. A deterministic **normative-line guard** runs before any replay: every normative line of the original (a line containing MUST, MUST NOT, NEVER, ALWAYS, "Do not" or "forbidden", case-insensitive, and every fenced command block) must appear verbatim in the rewrite, otherwise the rewrite is rejected and nothing further is spent.
 3. A surviving rewrite becomes a "replace asset" variant compared with the baseline through `bench run`, under the same probe requirement as Slice 8. A proposal (`asset-replace`, through `writeProposal`) results only when the rewrite is non-inferior **and** has fewer tokens. It is never applied here.
@@ -478,8 +572,12 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/bench/rewrite.mjs","utf8
 **Depends On**: Slice 3
 **Requires**: Phase-63 Slice 12 shipped (`pforge-mcp/redaction.mjs`) and D5 approved
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-103@r1` (`## Shared Contract`, Training row)
+**Decision Refs**: `D5@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; case, held-out plan)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A14, **Scope Contract → Forbidden**, Required Decision D5, **Security Posture** 5, **Shared Contract → Training row**, then this slice's Context Files. Read `pforge-mcp/redaction.mjs` and `pforge-mcp/bench/cases.mjs` (what a validated case holds). Treat the plan sections as binding; on conflict stop and report.
 2. New `pforge-mcp/train/export.mjs` and `pforge train export [--include-content] [--min-examples N] [--held-out-percent 20] [--max-row-kb 64]`:
    - Rows come **only from validated bench cases** (gate fails at the base and passes at the solution twice), so every row is verified.
@@ -508,8 +606,12 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/capabilities/schemas.mjs
 
 **Depends On**: Slice 10
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`
+**Contract Refs**: `C-103@r1` (`## Shared Contract`, Training row/export semantics)
+**Decision Refs**: `D5@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; held-out plan)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A14 and **Scope Contract → Forbidden**, then this slice's Context Files. **Re-verify** on Microsoft Learn, and cite the pages and the date in the retro: the fine-tuning overview (supported models, training types), the reinforcement fine-tuning page (grader limits), the Programmed Training overview, and the supervised fine-tuning data format (https://learn.microsoft.com/azure/foundry/fine-tuning/overview, https://learn.microsoft.com/azure/foundry/openai/how-to/reinforcement-fine-tuning, https://learn.microsoft.com/azure/foundry/fine-tuning/programmed-training/overview, https://learn.microsoft.com/azure/foundry/openai/how-to/fine-tuning). Write the guide from what the pages say that day, and mark anything you could not verify as research-reported. Stop only if a difference contradicts a claim the code makes (for example the row format).
 2. New `pforge-mcp/train/check.mjs` and `pforge train check [--json]`: it prints **facts and prerequisites and never advises training**: example counts (train, validation, held-out) and the exclusion reasons; an estimated token count per row and in total (`ceil(characters / 4)`, labelled an estimate); whether the held-out set is large enough to evaluate a tuned model (at least `bench.minCases` held-out cases from at least `bench.minPlans` plans) and, if not, how many more are needed; a **baseline-first** reminder with the exact command (`pforge bench run --variants baseline --held-out ...`); and a prerequisites list: the owner confirms the code may be sent to the chosen service, the training type's residency (Global and Developer training copy data and weights to another region, A14), the base model's licence, and that a tuned deployment has hosting costs. It states the verified limitations with their dates: Python RFT graders run without network access and cannot run repository tests, and which models support which method (A14).
 3. New `docs/integrations/foundry-training.md`: what to do with the export by hand (upload it and submit a supervised job; where reinforcement fine-tuning and Programmed Training fit and why `pforge grade` is the reward function a Programmed Training loop would call, for the open-weight models that support it; how to judge the tuned deployment with `pforge bench run --variants baseline,<deployment> --held-out`); what Plan Forge deliberately does not do (no training service, no auto-deploy, no routing change); every claim carries its verified date, and research-reported items are marked as such.
@@ -525,15 +627,22 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/train/check.mjs","utf8")
 node -e 'const s=require("fs").readFileSync("docs/integrations/foundry-training.md","utf8");for(const n of ["held-out","pforge grade","Programmed Training","MAI-Code-1.1-Flash","Global"])if(!s.includes(n))throw new Error("foundry-training.md missing "+n)'
 ```
 
-### Milestone E — Optional training-job adapter (skippable; D6 proposes skipping)
+## Deferred Milestone E — Optional training-job adapter (approved skip)
 
-### Slice 12 — Optional Foundry training-job adapter, dry-run by default [sequential]
+### Deferred Slice 12 — Optional Foundry training-job adapter, dry-run by default [not executable in D6@r1]
+
+> **Skipped under approved `D6@r1` on 2026-11-22.** The heading is intentionally not parser-recognized as an execution slice. This specification is retained for a future go decision; it must not be delegated, built, or counted as complete under the current approval. A later owner decision must revise D6 and the dependent contracts before this heading can be changed back to an executable slice.
 
 **Depends On**: Slice 11
 **Requires**: D6 "go"; P63-D1 merged; Phase-63 Slice 13 shipped (`pforge-mcp/foundry/client.mjs`)
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`
+**Contract Refs**: `C-104@r1` (`## Shared Contract`, dormant boundary)
+**Decision Refs**: `D5@r1`, `D6@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`; skipped slice)
+**Approval Gate**: current approval is skip. STOP if any task or executor tries to implement this deferred section.
 
 Tasks:
+0. **Deferred design-context preservation:** do not delegate or execute these tasks. The current `D6@r1` approval is skip; `C-104@r1` is dormant. A new owner-approved D6 revision and dependent-contract revision are required before any worker reads the tasks below as instructions.
 1. **Orient first (no edits yet):** read **Assumptions** A14, **Scope Contract → Forbidden**, **Security Posture** 5 and 6, Required Decisions D5 and D6, and P63-D1 (confirm it is merged; if not, stop). **Re-verify** on Microsoft Learn the fine-tuning REST pages and the supported-models table for the base model you target, including preview or general-availability labels and the token scope; cite the pages and the date in the retro. If an API shape or maturity differs from A14, stop.
 2. **MANUAL (operator), go or no-go spike before any code:** decide whether a tuned deployment can serve as a Plan Forge **worker** at all: through the SDK provider path (`runSdkSession`'s provider configuration) or the Copilot custom-model preview, run `pforge bench run --variants <deployment> --cases 2 --budget 5 --yes` with a real deployment and record whether the worker completes a slice. If it cannot, **stop the slice**: tuning a model Plan Forge cannot use as a worker has no value here, and the finding goes in the retro. The agent prepares the exact commands and a handoff note, then stops.
 3. New `pforge-mcp/foundry/train.mjs`, imported lazily from the CLI path only and using Phase-63's `client.mjs` for authentication (Node `fetch`; no new dependency). `pforge train submit --export <id> --model <base> [--apply]` is a **dry run by default**: it prints the exact request through `redactText` and **never row contents**, only file names, counts and hyperparameters. With `--apply` it uploads `train.jsonl` and `validation.jsonl` and creates the job through the fine-tuning REST API (the exact paths and body as verified in task 1). `pforge train status <job>` reads the job. It obeys P63-D1: off unless `foundry.enabled` and `foundry.projectEndpoint` are set, lazy-imported, `Unavailable` on timeout, 5xx or 401 and never a success, no token in any output. It does **not** evaluate, deploy or change routing: when a job succeeds it prints the manual next steps (deploy, then `pforge bench run --variants baseline,<deployment> --held-out`).
@@ -557,10 +666,14 @@ node -e 'const s=require("fs").readFileSync("docs/integrations/foundry-training.
 
 **Depends On**: Slice 1, Slice 2, Slice 3, Slice 4, Slice 5, Slice 6, Slice 7, Slice 8, Slice 10, Slice 11
 **Context Files**: `.github/instructions/release-checklist.instructions.md`, `.github/instructions/ai-plan-hardening-runbook.instructions.md`, `.github/instructions/status-reporting.instructions.md`
+**Contract Refs**: `C-101@r1`–`C-104@r1` (`## Shared Contract`; C-104 remains dormant)
+**Decision Refs**: `D1@r1`–`D10@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-002@r1` (`## Domain Language`, whole vocabulary)
 
 Slices 9 and 12 are optional; if either was built, describe it too, and if either was skipped say so in the retro.
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify all D1–D10 approval evidence, including D6's skip of Milestone E. If an upstream decision changed, stop and reopen every transitive dependent before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, **Acceptance Criteria**, then this slice's Context Files.
 2. New `docs/LEARNING-LOOP.md`: what the loop is and how it differs from the inner loop; a table of what already existed and what this phase added; the case lifecycle (accepted slice → case → replay → verdict → proposal); how many cases you need (what `insufficient-evidence`, `equivalent` and `inconclusive` mean, `casesNeeded`, and why 20 cases cannot resolve a 10-point margin); **validity threats**: cold-start replays (no auto-skills or trajectories), the gate as the only judge and gate-gaming, contamination and what is and is not detected (A13), the instruction-load probe and folder trust (D10), and production versus replay; spend control (D2); the safety posture; each command with an example; the manual training routes and what is deliberately not built. Cite the Learn pages and dates from Slices 4 and 11.
 3. `docs/CLI-GUIDE.md`: the four command groups. `docs/capabilities.md`: add the commands to the CLI block by hand (the generator covers only the MCP Tools table, A8). The tool count stays 107.
@@ -588,6 +701,8 @@ node -e 'const c=require("fs").readFileSync("docs/plans/Phase-64-LEARNING-LOOP-P
 
 ## Re-anchor Checkpoints
 
+- **After every slice (lightweight):** answer yes/no: (1) am I still inside the slice `**Files**` and Forbidden list; (2) are its Contract/Decision/Language refs current and approved; (3) did the exact validation gate pass without unauthorized spend or source-repo mutation; (4) did any assumption, dependency, or owner approval change? Any `no` or drift answer halts and invokes a full re-anchor.
+- **After Slices 3, 6, 9, and 11 (full):** re-read this plan's Scope Contract, Stop Conditions, Shared Contract, Decision Ledger and DAG, reopen transitively dependent decisions after an upstream change, then re-run parser and gate lint. If Slice 9 is skipped, move that full re-anchor to Slice 8 and record the reason.
 - **After Slice 1**: re-read A4. `grade` calls the orchestrator's own function, a no-gate slice exits 2, and the parity test is green.
 - **After Slice 2**: re-read D1. The negative control proves the leak check can fail, and no test left the source repository's snapshot changed.
 - **After Slice 3**: every exclusion has a named reason, the dogfood counts are recorded, and the case store holds nothing but ids, hashes, commit shas and frozen gate lines.
@@ -595,7 +710,7 @@ node -e 'const c=require("fs").readFileSync("docs/plans/Phase-64-LEARNING-LOOP-P
 - **After Slice 5**: re-read D3. The calibration test is green and no code path issues a recommendation below the minimums.
 - **After Slice 6**: confirm no model name is hardcoded and `bench apply` cannot commit or touch a governed path.
 - **Before Slice 10**: D5 is approved and Phase-63 Slice 12 has shipped. Re-read **Security Posture** 5.
-- **Before Slice 12**: D6 is "go", P63-D1 is merged and Phase-63 Slice 13 has shipped; otherwise skip the slice and record that in the retro.
+- **Deferred Slice 12**: D6 is the approved **skip**. It is outside the executable DAG and must not be resumed, delegated or implemented without a new owner-approved revision that records all three go prerequisites.
 - **After Slice 13**: the tool surface still reports 107 tools and the docs match the code.
 
 ## Validation Gates (phase-level)
@@ -624,6 +739,7 @@ node -e "process.chdir('pforge-mcp'); require('child_process').execSync('npx vit
 - **Scope violation**: a slice needs to change a file outside its **Files** list → stop, revert that change, and report.
 - **Build or test failure**: a validation gate fails and the root cause is not found within 30 minutes.
 - **Budget (building this plan)**: cumulative cost exceeds 25 % over the estimate for the chosen quorum mode → stop and re-plan. This is separate from a bench run's own budget.
+- **Security breach**: any secret disclosure, unauthorized network egress, solution-clone leakage, or write to the main repository during a bench run → stop immediately, preserve evidence and file via `forge_meta_bug_file`.
 
 ## Rollback
 
@@ -631,13 +747,14 @@ Every command is additive and opt-in, every config key is optional, and nothing 
 
 ## Definition of Done
 
-- [ ] Slices 1–8, 10, 11 and 13 complete with gates passing; Slices 9 and 12 either complete or skipped with the reason recorded in the retro
+- [ ] Executable Slices 1–8, 10, 11 and 13 complete with gates passing; Slice 9 either completes or is skipped through a recorded owner amendment; Deferred Slice 12 is **not counted or built** under D6@r1
 - [ ] Every **MUST** traceable to a passing test or gate
 - [ ] Full pforge-mcp suite green, `server.mjs --check` green, drift checkers green, tool count 107
 - [ ] The MANUAL replay and probe (Slice 4 task 8) recorded, or deferred with the reason
 - [ ] Reviewer Gate passed (zero 🔴 Critical)
-- [ ] D1–D4, D7, D9 and D10 approved before Slice 1, D8 before Slice 7, D5 before Slice 10 and D6 before Slice 12, each recorded in the retro
+- [ ] D1–D10 approvals (2026-11-22) and D6's explicit skip outcome are recorded in the retro
 - [ ] Plan status header rewritten to ✅ Complete and `## What actually shipped` appended (Slice 13)
+- [ ] Every executable slice/handoff used current `Contract Refs`, `Decision Refs`, and `Language Ref` and verified approval evidence
 
 ## Post-Mortem (to fill at completion)
 

@@ -4,16 +4,17 @@ source: agent
 phaseId: Phase-63
 linkedBugs: []
 relatedIssues: []
+lockHash: b12da32a66b320fe383b3686273e00e51978fa7beec0fb6259a714955fc36a54
 ---
 # Phase-63: PLATFORM-ALIGN — Guardrails that fire on the Copilot harness, enforceable scope, standards-based telemetry, and optional Microsoft Foundry adapters
 
-> **Status**: 📋 **DRAFT 2026-11-21** — Step-2 hardening required before `pforge run-plan`. The owner (srnichols) approved every Required Decision on 2026-11-21: **D1** (Principle 7 amendment), **D3**, **D4** and **D8** as proposed, the drafting-time decisions as written, and **D11** and **D12** as deferred out of this phase. Slice 13 still waits for the D1 amendment to merge into `planning/main`; no other slice depends on it.
+> **Status**: 🧱 **HARDENED 2026-11-22** — all Required Decisions D1–D12 are resolved and owner-approved. The plan is executable only after the remaining Execution Hold conditions are satisfied. Slice 13 waits for the approved D1 amendment to merge into `planning/main`; no other slice depends on it.
 > **Tracks**: `pforge-mcp/forbidden-matcher.mjs`, `templates/.github/hooks/**` and `.github/hooks/**`, `setup.ps1` / `setup.sh` (root `.mcp.json`), `pforge.ps1` / `pforge.sh` (new `cost`, `eval` and `foundry` commands), `pforge-mcp/orchestrator/{sdk-worker,run-plan,git-safety,scope-match,task-scope-lint,worker-spawn,auto-tier,model-scoring,constants}.mjs`, `pforge-mcp/{telemetry,otel-init,cost-service,hook-status,update-plan,enums,redaction}.mjs`, `pforge-mcp/EVENTS.md`, `pforge-mcp/foundry/` (new, optional), `pforge-mcp/capabilities/**`, `action.yml`, `scripts/validate-action.sh`, `docs/**`.
 > **Pipeline**: Specify ✅ (this doc) → Harden ⏳ → Execute → Review → Ship
 > **Depends on**: none. Independent of Phase-62 (hardened, on hold) and of Phase-61, which shipped in v3.33.0. Phase-62 Slices 1 and 29 also edit `pforge-mcp/capabilities/schemas.mjs`; run this phase first or rebase.
 > **Manual steps**: Slice 1 task 5 (observe the hook on a live Copilot CLI and a live VS Code Copilot harness) and the optional live Foundry check in Slice 13 need a human. They are labelled **MANUAL (operator)**: the agent prepares everything, writes a handoff note, and stops; no gate depends on them.
-> **Cost estimate** (`forge_estimate_quorum`, 2026-11-21, historical calibration; re-run after hardening): auto **$8.03** (15/16 slices quorum, recommended) · speed $8.54 · power $114.35 · off $0.24. The 25 % budget stop condition is measured against the mode actually chosen.
-> **Session breaks**: recommended after Slice 3 (milestone A), Slice 6 (B), Slice 9 (C), Slice 11 (D) and Slice 13 (E); resume with `pforge run-plan --resume-from <n>`.
+> **Cost estimate** (`forge_estimate_quorum`, 2026-11-22, historical calibration, post-hardening): auto **$8.54** (16/16 slices quorum, recommended) · speed $8.54 · power $114.35 · off $0.24. The 25 % budget stop condition is measured against the mode actually chosen.
+> **Session breaks**: required after Slice 3 (milestone A), Slice 6 (B), Slice 9 (C), Slice 11 (D), and Slice 13 (E); commit each completed slice, start a fresh session, and resume with `pforge run-plan --resume-from <n>`.
 > **Session budget**: 16 slices in 6 milestones. Milestone E (Foundry) is optional and can be skipped without affecting any other slice.
 
 ---
@@ -23,11 +24,25 @@ relatedIssues: []
 Lift the hold only when all of these are true:
 
 - [x] Owner decisions recorded for **D1**, **D3**, **D4** and **D8** (approved 2026-11-21; see Required Decisions).
+- [x] Owner approval recorded for all consequential and drafting-time decisions D1–D12, including D11/D12's approved deferral.
 - [ ] The D1 amendment to `PROJECT-PRINCIPLES.md` is merged into `planning/main` through a human-approved PR (Governance section). Slice 13 may not start before this; all other slices may.
-- [ ] Work happens on a feature branch off `planning/main`, and `git status` is clean.
+- [x] Work happens on `docs/sync-docs-and-phase-63-plan`, whose merge base is `origin/planning/main` and which was nine commits ahead / zero behind at hardening time.
+- [ ] Before Slice 1, confirm `git status` has no tracked changes (the explicitly ignored untracked ebook is not plan work).
 - [ ] No other in-flight plan edits `pforge-mcp/forbidden-matcher.mjs`, `templates/.github/hooks/**`, `pforge-mcp/orchestrator/sdk-worker.mjs`, `pforge-mcp/telemetry.mjs` or `pforge-mcp/capabilities/schemas.mjs`.
-- [ ] After any edit to a slice's scope, gate or the Forbidden list, recompute `lockHash` (step2-harden-plan.prompt.md, "lockHash — Drift Protection"); this draft carries none.
+- [x] `lockHash` was recomputed with the repository parser after the final scope, gate and Forbidden edits.
 - [ ] Prior postmortems: none exist for this plan (`.forge/plans/Phase-63-PLATFORM-ALIGN-PLAN/` absent): first execution.
+
+## Read-First Safety Contract
+
+Read **Scope Contract → Forbidden** and **Stop Conditions** before Slice 1 and at every re-anchor. Scope expansion, a security breach, or a failed build/test gate halts execution as written below; approval, a passing test, a `crucibleId`, and `lockHash` do not substitute for one another.
+
+## Scope Contract — Read First
+
+Execute only the listed Scope Contract and active slice `**Files**`; out-of-scope work and every Forbidden action remain binding. Any needed scope expansion stops the run for plan revision. The detailed, authoritative `## Scope Contract` below also constrains `lockHash`.
+
+## Stop Conditions — Read First
+
+Stop on build/test failure, scope violation, secret/security breach, approval or contract drift, external-API contract drift, forbidden default behavior, or budget overrun. Preserve evidence and follow the matching recovery in the detailed `## Stop Conditions` below.
 
 ## Raw Idea
 
@@ -97,6 +112,20 @@ Decisions on every capability the review covered. "Optional" means opt-in under 
 | A17 | Foundry Evaluations take JSONL rows shaped as `messages` (role and content) or as separate `query` and `response`; extras such as `ground_truth`, `context` and `tool_definitions` depend on the evaluator; a stored response is scored as it is unless the run targets a model or agent; a dataset can be skipped by evaluating Application Insights traces or response IDs | https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/evaluation-dataset-schema and https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/evaluation-datasets (fetched 2026-11-21) | true. A metadata-only row has neither `query` nor `response`, so no quality evaluator can judge it; Slice 12 re-verifies, including whether unmapped extra columns are tolerated |
 | A18 | The Agent Optimizer reads JSONL tasks (`name`, `query`, optional `ground_truth`, optional `criteria` entries of `name` and `instruction`) and scores the answers of an agent that Foundry runs; Foundry can generate such a dataset and a rubric evaluator from the agent's instructions (`azd ai eval generate --from prompt`); the optimizer reuses only turn-level evaluations that target a deployed agent | https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/create-optimizer-dataset (fetched 2026-11-21; page dated 2026-10-25) | true. A slice-outcome export is therefore not an Optimizer dataset, and this phase adds no Optimizer format |
 
+## Domain Language
+
+**Ref**: `L-001@r1` — this `## Domain Language` section. **Owner**: srnichols. **Status**: approved with the plan on 2026-11-22.
+
+| Term | Meaning in this plan | Allowed aliases / invariant |
+|---|---|---|
+| Copilot harness | The Copilot CLI or VS Code Copilot host that receives repository hooks and MCP config | Never includes the legacy Local harness unless named |
+| Local dialect | The existing Plan Forge hook, tool and `.vscode/mcp.json` behaviour kept for backward compatibility | Must remain additive through 2027-02 |
+| scope | The slice's changed-path boundary from `**Files**` / `[scope:]`, matched by the existing scope matcher | Forbidden paths always fail; unscoped does not mean unrestricted by the plan's Forbidden list |
+| permission decision | A bounded, content-free record of a worker permission verdict | Is evidence/audit data, never authorization itself |
+| routing record | Bounded explanation of why a model was chosen for a slice | `considered` is capped; no prompt content or secret |
+| Unavailable | An optional external integration could not be configured or reached | Never maps to pass/success |
+| optional Foundry adapter | Code that is absent from default startup and runs only after explicit config/flag | `Unavailable`, not hidden failure or false pass |
+
 ## Scope Contract
 
 ### In Scope
@@ -138,6 +167,8 @@ Decisions on every capability the review covered. "Optional" means opt-in under 
 
 ## Shared Contract
 
+**Contract register and approval.** Contracts below are at revision 1 (`C-001@r1`–`C-005@r1`), owned by srnichols, and accepted as part of the owner approval of D1–D12 on 2026-11-21. Exact decision evidence is retained in the Decision Ledger below. These are agent-side interface pins; they do not replace tests or runtime checks.
+
 **Configuration (additive; every default preserves today's outcome)**
 
 | Key (`.forge.json`) | Values | Default | Slice |
@@ -161,6 +192,16 @@ Environment: `PFORGE_LOCAL_BASE_URL` (default `http://127.0.0.1:11434/v1`), `PFO
 
 **New files**: `templates/.github/hooks/plan-forge/precommit.json`, `pforge-mcp/foundry/{client,register,evals}.mjs`, `pforge-mcp/eval-export.mjs`, `pforge-mcp/redaction.mjs`, `pforge-mcp/orchestrator/copilot-sdk-adapter.mjs`, `docs/integrations/{local-models,github-rulesets,foundry-evaluations}.md`, `docs/research/copilot-sdk-v2-migration.md`, `scripts/audit/changelog-duplicate-versions.mjs`.
 
+| Ref | Boundary and exact semantics | Decision Refs | Failures / side effects / lifecycle | Compatibility and conformance |
+|---|---|---|---|---|
+| `C-001@r1` | `templates/.github/hooks/**` hook payload parsing and dual-shape deny; additive root `.mcp.json` merge | `D2@r1` | Parse failure allows with warning; command crash is platform fail-closed; update migration is idempotent and preserves user entries | Local and Copilot fixtures agree; Slices 1–3 gates |
+| `C-002@r1` | Permission inputs, `scope.enforce`, events and bounded slice-result fields | `D3@r1`, `D4@r1` | Default preserves current pass/fail; `strict` reports failure without auto-revert; no payload or secret in events | Slices 4–6 matrix and CI-backstop tests |
+| `C-003@r1` | Chat/OTel attributes, local provider, router pricing, routing record and scorecard | `D5@r1`–`D7@r1` | Null means unreported, never zero; unavailable external calls fail honestly; cost remains registry-owned | Slices 7–11 parity, fake-server and bounded-shape tests |
+| `C-004@r1` | Evaluation JSONL, redaction, Foundry opt-in registration/evaluation | `D1@r1`, `D5@r1` | Dry/read-only default; explicit content flag for egress; `Skipped`/`Unavailable` are not pass; lazy import and no default dependency | Slices 12–13 schema, canary, no-startup-import and fake-service tests |
+| `C-005@r1` | MCP annotations and Copilot SDK adapter diagnostics | `D8@r1`, `D9@r1` | Hints never authorize; adapter preserves v1 behaviour and lazily loads v2 when installed | Slices 14–15 source guards and byte-compatibility tests |
+
+The contracts hide payload-dialect drift, scope-mode policy, provider/cost attribution, external-service failure semantics, and SDK-option divergence. Callers gain one normalized verdict, scope classifier, event/result shape, optional adapter, or compatibility seam; they need not own those details. Private helpers do not receive new contracts.
+
 ## Required Decisions
 
 | # | Decision | Proposed resolution | Status |
@@ -179,6 +220,25 @@ Environment: `PFORGE_LOCAL_BASE_URL` (default `http://127.0.0.1:11434/v1`), `PFO
 | D12 | Folder trust for orchestrator-spawned CLI workers | **Out of this phase, and no slice depends on it.** The orchestrator starts workers as `copilot --allow-all --prompt …`; observed on CLI 1.0.98 (A16), that does not trust the folder, so the repository's hooks are skipped with a warning when the folder is not in `trustedFolders`. Options: (a) leave it and document it (this plan: Slice 16), relying on the permission handler and scope enforcement, which do not depend on trust; (b) add `workers.trustFolder` (default `false`) that passes `--trust-folder`. Trusting a folder also loads its agents and instructions, which is a security choice for the owner. | **Deferred** (owner-approved 2026-11-21); owner srnichols; this phase takes option (a), documenting the behaviour in Slice 16; revisit `workers.trustFolder` if Slice 1's live re-run or dogfood runs show orchestrator workers skipping the hooks |
 
 **Owner approval record.** On 2026-11-21 the owner (srnichols) approved all twelve Required Decisions ("Approve all the D"). D1, D3, D4 and D8 are approved as proposed, and D2, D5–D7, D9 and D10 are confirmed as drafted. D11 and D12 had no change to approve, so what was approved is this plan's stance on each: leave every agent `tools:` list unchanged (D11) and document the folder-trust behaviour instead of passing `--trust-folder` (D12). Both are deferred with an owner and a revisit trigger, and no slice depends on either. D1 amends a governed file, so it takes effect only when `PROJECT-PRINCIPLES.md` changes through the Governance process (a human-approved PR into `planning/main`); the amendment text is applied on branch `docs/sync-docs-and-phase-63-plan`.
+
+### Decision Ledger
+
+Revision 1 is the only accepted revision. There are no TBDs, dependency cycles, or unapproved consequential proposals.
+
+| Ref | Accepted choice / alternatives considered | Rationale and evidence | Owner / approval | Dependencies | Affected contracts / slices |
+|---|---|---|---|---|---|
+| `D1@r1` | Amend Principle 7 exactly as drafted; alternative: reject optional integrations | Observed provider/Foundry gaps; approved amendment text already present on the feature branch, with governance merge as effective-date gate | srnichols; owner-approved 2026-11-21 | D1 merge before Slice 13 | `C-004@r1`; S12–S13 |
+| `D2@r1` | Golden fixture parity plus dual-shape deny and migration; alternative: harness-specific scripts | A16 payload evidence and A2 contract | srnichols; confirmed 2026-11-21 | none | `C-001@r1`; S1–S3 |
+| `D3@r1` | Unknown permission kinds reject; allowed `url`/`mcp` logged; alternative: preserve broad approval | A7/A8 and security boundary evidence | srnichols; approved 2026-11-21 | D2-independent | `C-002@r1`; S4 |
+| `D4@r1` | `off`/`warn`/`strict`, default `warn`, no auto-revert; alternative: immediate strict | A9 and compatibility | srnichols; approved 2026-11-21 | D3 approval | `C-002@r1`; S5–S6 |
+| `D5@r1` | Stable agent/conversation ids, no span content; alternative: opt-in content capture | A10–A12 and PII boundary | srnichols; confirmed 2026-11-21 | none | `C-003@r1`; S7, S12 |
+| `D6@r1` | Add bounded scorecard and `pforge cost`; alternative: new MCP tool/store | Existing run artifacts and ACI constraints | srnichols; confirmed 2026-11-21 | S7/S9 outputs | `C-003@r1`; S10–S11 |
+| `D7@r1` | Generic `local/<model>` for non-execution roles; alternative: named local-provider integrations | A14, Principle 5/7 and no-key local use case | srnichols; confirmed 2026-11-21 | none | `C-003@r1`; S8–S9 |
+| `D8@r1` | Build v2 seam/migration only, no dependency swap; alternative: swap now | A13 and package-size/compatibility evidence | srnichols; approved 2026-11-21 | none | `C-005@r1`; S15 |
+| `D9@r1` | Emit annotations as hints only; alternative: use them for authorization | MCP hints are advisory per reviewed evidence | srnichols; confirmed 2026-11-21 | none | `C-005@r1`; S14 |
+| `D10@r1` | Baseline report-only duplicate guard; alternative: edit historical changelog now | Release history risk; D10 chooses non-destructive baseline | srnichols; confirmed 2026-11-21 | none | S16 |
+| `D11@r1` | Defer `agent` tool; no `tools:` edits; alternative: enable nested subagents | #455 needs a separate termination-guard run-through | srnichols; owner-approved deferral 2026-11-21; revisit at #455 after a dedicated run-through | none | S16 / all slices (invariant) |
+| `D12@r1` | Do not pass `--trust-folder`; document behavior; alternative: `workers.trustFolder` | A16 security choice; orchestrator checks do not depend on trust | srnichols; owner-approved deferral 2026-11-21; revisit if live/dogfood shows skipped hooks matter | none | S1, S16 |
 
 ## Acceptance Criteria
 
@@ -234,8 +294,12 @@ Milestone F:  S11 ─▶ S14          S4 ─▶ S15          all ─▶ S16
 
 **Depends On**: none
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`
+**Contract Refs**: `C-001@r1` (`## Shared Contract`, hook-response and compatibility table)
+**Decision Refs**: `D2@r1`, `D12@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; Copilot harness, Local dialect, permission decision)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read this plan's **Why this phase exists**, **Assumptions** A1–A3, **Scope Contract → Forbidden**, **Shared Contract → Hook response** and Required Decision D2, then this slice's Context Files. The worker prompt contains only this slice, so treat those sections as binding. If anything conflicts with them, stop and report a blocker instead of guessing.
 2. Extend `pforge-mcp/forbidden-matcher.mjs`, the JS reference implementation (every existing export and its tests stay green): `EDIT_TOOLS` additionally contains the Copilot runtime edit tools (`edit`, `create`, `str_replace_editor`, `apply_patch`) and their Claude names (`Edit`, `Write`); read-only tools (`view`, `Read`, `grep`, `Grep`, `glob`, `Glob`) stay excluded. `parseForbiddenRequest` accepts the Local shape (`tool_name`, top-level `filePath`), the Copilot camelCase shape (`toolName`, `toolArgs`) and the VS Code-compatible shape (`tool_name`, `tool_input`), where the arguments may be **an object, a JSON string, or raw patch text** (observed for `apply_patch`, A16), and returns `{ toolName, filePath, filePaths }` (`filePath` stays the first path). Path extraction is tolerant: any string under an object argument whose key matches `/^(file_?path|path|file|filename|target_file)$/i`, plus the paths named in patch headers (`*** Add File:`, `*** Update File:`, `*** Delete File:`, `*** Move to:`, `+++ b/`). A relative path is resolved against the payload's `cwd` before it is compared. Every extracted path is checked and the first match denies the whole call. Malformed input never throws. `buildDenyResponse` returns the dual-shape object from Shared Contract (verified honored by the CLI in A16; the nested-only form is not); `ALLOW_RESPONSE` stays `{}`.
 3. Bring `check-forbidden.sh` and `check-forbidden.ps1` (templates and the copies under `.github/hooks/scripts/`) to the same contract: the tool-name match is case-sensitive and includes the new names, the same path keys, the dual-shape deny, and a parse failure allows with a one-line stderr warning instead of crashing (A2: a crash denies every tool call).
@@ -255,8 +319,12 @@ node -e 'const fs=require("fs");for(const f of ["templates/.github/hooks/scripts
 
 **Depends On**: Slice 1
 **Context Files**: `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/release-checklist.instructions.md`
+**Contract Refs**: `C-001@r1` (`## Shared Contract`)
+**Decision Refs**: `D2@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; Copilot harness, Local dialect)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A1–A2, **Scope Contract → Forbidden**, Required Decision D2, then this slice's Context Files, and read `templates/.github/hooks/PreCommit.mjs`, `pforge-mcp/hook-status.mjs` and the migration section of `pforge-mcp/update-plan.mjs`. Treat the plan sections as binding; on conflict stop and report.
 2. `templates/.github/hooks/plan-forge.json`: add `"version": 1`; keep the PascalCase event names; every event value stays an array of command entries. Keep `command`, `powershell` and `timeout` (the documented fields). Keep the `windows` key only if an existing test requires it, and record why in the slice retro. Copilot CLI 1.0.98 already tolerates today's file (missing `version` unlogged; `preCommit` ignored as an unknown event, A16), so this slice makes the file satisfy the documented contract for VS Code's Copilot harness and later CLI versions; it is not a rescue.
 3. Move the PreCommit chain to `templates/.github/hooks/plan-forge/precommit.json` (D2). `PreCommit.mjs` (template and `.github/hooks/` copy) reads the new file first and falls back to the legacy `plan-forge.json#hooks.preCommit` object for two minor releases, printing a one-line deprecation notice when the legacy form is used.
@@ -274,12 +342,16 @@ node -e 'const j=require("./templates/.github/hooks/plan-forge.json");if(j.versi
 node -e 'if(!require("fs").existsSync("templates/.github/hooks/plan-forge/precommit.json"))throw new Error("precommit.json missing")'
 ```
 
-### Slice 3 — A root `.mcp.json` beside `.vscode/mcp.json` [parallel-safe] (group A)
+### Slice 3 — A root `.mcp.json` beside `.vscode/mcp.json` [sequential]
 
 **Depends On**: Slice 2
 **Context Files**: `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-001@r1` (`## Shared Contract`, additive config table)
+**Decision Refs**: `D2@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; Copilot harness, Local dialect)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A4 and A6, **Scope Contract → Forbidden**, then this slice's Context Files, and read the `.vscode/mcp.json` and `.claude/mcp.json` blocks in `setup.ps1` / `setup.sh`. **Re-verify** the `.mcp.json` format on VS Code's MCP configuration reference and the migration page (https://code.visualstudio.com/docs/agent-customization/migrate-customizations) and cite both with dates in the retro; if the format or the `tools` field differs from A4, stop and revise this slice.
 2. `setup.ps1` and `setup.sh`: additionally write a project-root `.mcp.json` with the same `plan-forge` (and `forge-master-chat` when applicable) server entries as `.vscode/mcp.json` and `tools: ["*"]` per entry (what VS Code's own migration writes), merge-not-overwrite like `.vscode/mcp.json`, identical output from both shells. `.vscode/mcp.json` and `.claude/mcp.json` are unchanged.
 3. `pforge-mcp/update-plan.mjs`: `pforge update` adds the root `.mcp.json` when it is missing, never overwrites a user's servers, and is idempotent.
@@ -300,8 +372,12 @@ node -e 'const fs=require("fs");for(const f of ["setup.ps1","setup.sh"])if(!/\.m
 
 **Depends On**: none
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/architecture-principles.instructions.md`
+**Contract Refs**: `C-002@r1` (`## Shared Contract`, permissions and result events)
+**Decision Refs**: `D3@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; permission decision, scope)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A7–A8, **Scope Contract → Forbidden**, Required Decision D3, then this slice's Context Files. **Trace and record in the slice retro** where `tools.deny` and `network.allowed` / `network.enforce` take effect for (a) spawned CLI workers and (b) SDK sessions (`run-plan.mjs` ~2057, ~2537, ~2733; `bridge.mjs` `isDeniedTool`). If `tools.deny` is already enforced on the SDK path, narrow task 2 accordingly and say so.
 2. `sdk-worker.mjs` `buildPermissionHandler({ forbiddenPaths, cwd, toolsDeny, networkAllowed, networkEnforce, unknownKinds })` decides by request kind: `shell` (destructive → reject, as today); `write` (forbidden path → reject, as today); `read` approve; `url` approve unless `networkEnforce` is true and an allowlist is configured and the host does not match, else reject with feedback; `mcp` approve unless the server/tool or bare tool name is in `toolsDeny`, else reject; any other kind rejects when `unknownKinds` is `reject` (default). Every rejection and every `url` / `mcp` approval emits a bounded `permission-decision` event (kind, host or tool, verdict, reason; no payload content, no secrets).
 3. `run-plan.mjs`: pass `toolsDeny`, `networkAllowed` and `networkEnforce` through to the SDK worker call, and stop discarding `toolsDeny`.
@@ -321,8 +397,12 @@ node pforge-mcp/server.mjs --check
 
 **Depends On**: Slice 4
 **Context Files**: `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-002@r1` (`## Shared Contract`, `scope.enforce`)
+**Decision Refs**: `D4@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; scope)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A9, **Scope Contract → Forbidden**, Required Decision D4, then this slice's Context Files, and read `detectScopeEscape` in `git-safety.mjs`, `scope-match.mjs`, `task-scope-lint.mjs` and where `run-plan.mjs` calls them.
 2. Add one pure function `classifyScopeChanges({ changed, scope, allowExtra, forbidden })` to `scope-match.mjs` returning `{ inScope, outOfScope, forbiddenHits }`, with Windows path normalisation. The orchestrator, `forge_diff` and the CI backstop (Slice 6) all call it.
 3. Add `scope.enforce` and `scope.allowExtra` (Shared Contract, D4): `off` keeps today's behaviour; `warn` adds `scopeViolations` to the slice result, a `scope-violation` event (named constant in `pforge-mcp/enums.mjs`, documented in `pforge-mcp/EVENTS.md`) and a run-summary line without changing pass/fail; `strict` fails the slice (reason `scope-violation`, Blocker-style) on any path outside scope ∪ `allowExtra`. No auto-revert. A slice with no `[scope:]` never fails. Forbidden-path hits keep failing in every mode as they do today.
@@ -341,12 +421,16 @@ node scripts/generate-capabilities-doc.mjs --check
 node docs/manual/maintain.mjs --audit
 ```
 
-### Slice 6 — CI backstop for scope, forbidden paths and `lockHash` [parallel-safe] (group B)
+### Slice 6 — CI backstop for scope, forbidden paths and `lockHash` [sequential]
 
 **Depends On**: Slice 1, Slice 5
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-001@r1`, `C-002@r1` (`## Shared Contract`)
+**Decision Refs**: `D2@r1`, `D4@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; Copilot harness, scope)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, Required Decision D4, then this slice's Context Files, and read `action.yml`, `scripts/validate-action.sh` and the `forge_diff` handler. Keep the action backward compatible: existing inputs and outputs are unchanged.
 2. Add opt-in inputs to `action.yml` (all default off): `scope-check`, `plan` (path; default: the plan named by `.forge/active-plan`), `base-ref`. When on, `validate-action.sh` (a) lists `git diff --name-only <base-ref>...HEAD`, (b) classifies it with `classifyScopeChanges` against the plan's Scope Contract and Forbidden list, failing on forbidden hits always and on out-of-scope paths per `scope.enforce`, (c) verifies the plan's `lockHash` with `computeLockHash`, and (d) writes a Markdown step summary.
 3. New `docs/integrations/github-rulesets.md`: recipes for a Restrict-file-paths ruleset over `.github/hooks/**` and `docs/plans/**`, required reviewers by path, the action as a required status check, and signed commits. **Re-verify** each ruleset field name and its Preview/GA label on the GitHub ruleset documentation on the day you write it and record the date in the file.
@@ -367,8 +451,12 @@ node -e 'if(!require("fs").existsSync("docs/integrations/github-rulesets.md"))th
 
 **Depends On**: Slice 5
 **Context Files**: `.github/instructions/testing.instructions.md`, `.github/instructions/aci-design.instructions.md`
+**Contract Refs**: `C-003@r1` (`## Shared Contract`, telemetry)
+**Decision Refs**: `D5@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; permission decision, routing record)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A10–A12, **Scope Contract → Forbidden**, Required Decision D5, then this slice's Context Files, the "Specified but not implemented" table in `docs/observability/otel-schema.md`, and `telemetry.mjs` (`_emitChatSpan`, `_emitToolSpan`, the event handler).
 2. Raise `chat-completed` from the orchestrator whenever a worker result carries a model and usage (SDK `assistant.usage` sums and spawn-path parsed tokens): `{ model, provider, inputTokens, outputTokens, cacheReadTokens, reasoningTokens, costUsd, durationMs, sliceNumber, runId }`, and document the payload in `pforge-mcp/EVENTS.md`. Add the cache and reasoning token classes to the chat span and to the `gen_ai.client.token.usage` metric as specified.
 3. Add `gen_ai.operation.name` (`invoke_agent`, `invoke_workflow`, `execute_tool`), `gen_ai.tool.name` and `gen_ai.tool.type` on tool spans, `gen_ai.agent.id` on `invoke_agent` spans (value from `telemetry.agentId`, default `plan-forge/<projectName>`) and `gen_ai.conversation.id` (the run id). Give tool spans the active run id when one exists. Replace the hard-coded `service.version` `"2.4.0"` in the local trace resource with the value from `VERSION`.
@@ -386,12 +474,16 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/telemetry.mjs","utf8");f
 node -e 'const s=require("fs").readFileSync("pforge-mcp/telemetry.mjs","utf8");if(s.includes("\"2.4.0\""))throw new Error("hard-coded service.version remains")'
 ```
 
-### Slice 8 — Local OpenAI-compatible provider [parallel-safe] (group C)
+### Slice 8 — Local OpenAI-compatible provider [sequential]
 
 **Depends On**: none
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-003@r1` (`## Shared Contract`, provider and null semantics)
+**Decision Refs**: `D7@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; Unavailable, routing record)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A14, **Scope Contract → Forbidden**, Required Decision D7, then this slice's Context Files, and read `DIRECT_API_ONLY`, `detectApiProvider` and `callApiWorker` in `worker-spawn.mjs` and `API_ALLOWED_ROLES` in `constants.mjs`.
 2. Add a `local/` prefix to `DIRECT_API_ONLY`. `detectApiProvider` returns a `local` provider for it with the key optional (`PFORGE_LOCAL_API_KEY`), the base URL from `PFORGE_LOCAL_BASE_URL` (default `http://127.0.0.1:11434/v1`; `http:` or `https:` only), and the timeout from `PFORGE_LOCAL_TIMEOUT_MS` (default 300000, because a first call loads the model).
 3. `callApiWorker` posts `{ model: <name without the prefix>, messages, stream: false }` to `${base}/chat/completions` through the existing non-streaming path; usage comes from the response or is `null`, never 0; cost is `0` with `cost.source: "local"`.
@@ -412,8 +504,12 @@ node -e 'if(!require("fs").existsSync("docs/integrations/local-models.md"))throw
 
 **Depends On**: Slice 8
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-003@r1` (`## Shared Contract`, Azure pricing)
+**Decision Refs**: `D7@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; Unavailable, routing record)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A14–A15, **Scope Contract → Forbidden**, then this slice's Context Files, and read the Azure branch of `callApiWorker` and `priceSlice` in `cost-service.mjs`. **Re-verify** on Microsoft Learn the model-router behaviour (served model in `response.model`, input-token router fee, default quota) and cite the pages and dates in the retro.
 2. When the Azure response's `model` differs from the deployment name, price the slice by the served model (through the registry, not a hardcoded name) plus the router fee `pricing.azureRouter.inputFeePerMTokens` (dated default with `asOf` recorded; `null` → report `routerFee: "unknown"` instead of guessing).
 3. Check the Entra token scope used for the `/openai/v1/` endpoint against the Microsoft documentation. Add `azure.entraScope` (default: today's value, unchanged). Change the default only if the documentation proves the current one wrong, and then stop and ask (Stop Conditions).
@@ -434,8 +530,12 @@ node -e 'const s=require("fs").readFileSync("docs/integrations/byo-azure-openai.
 
 **Depends On**: Slice 7, Slice 9
 **Context Files**: `.github/instructions/aci-design.instructions.md`, `.github/instructions/testing.instructions.md`, `.github/instructions/clean-code.instructions.md`
+**Contract Refs**: `C-003@r1` (`## Shared Contract`, routing record)
+**Decision Refs**: `D6@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; routing record)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, Required Decision D6, then this slice's Context Files, and read `auto-tier.mjs`, `model-scoring.mjs` (`recommendModel`, escalation chain), `copilot-live-models.mjs` and the model-selection point in `run-plan.mjs`. Find the `forge_plan_status` handler with `grep -rn forge_plan_status pforge-mcp/server` and list it in the retro.
 2. Add a pure `explainRouting({ sliceComplexity, requested, candidates, history, availability, overrides })` returning `{ chosen, source: "override" | "plan-tag" | "autoTier" | "escalation" | "default", considered: [{ model, score?, samples?, rejectedBecause? }], reason }`, at most 8 entries in `considered`, at most 1 KB serialised.
 3. Persist the record on the slice result (`slice-N.json#routing`) and as a `routing-decision` event (named constant in `pforge-mcp/enums.mjs`, documented in `pforge-mcp/EVENTS.md`). No new file, no new store.
@@ -456,8 +556,12 @@ node scripts/generate-capabilities-doc.mjs --check
 
 **Depends On**: Slice 10
 **Context Files**: `.github/instructions/aci-design.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-003@r1` (`## Shared Contract`, scorecard)
+**Decision Refs**: `D6@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; routing record)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, Required Decision D6, then this slice's Context Files, and read the `forge_cost_report` handler and `cost-service.mjs` report builder.
 2. Add an additive `scorecard` section to `forge_cost_report`: per model and worker over the last N runs (default 20): slices attempted and accepted, first-pass acceptance (no retry or escalation), retries per accepted slice, gate-fail rate, cost per accepted slice, median duration. Computed from `.forge/runs/*/slice-*.json` and `summary.json`; no new store. At most 10 rows with `truncated`, and a descriptive `message` when there is no data (ACI).
 3. A new `pforge cost` command in `pforge.ps1` and `pforge.sh` (none exists today) prints the cost report, and `--scorecard` prints the scorecard, with identical output from both shells. Register `cost` in the CLI schema in `capabilities/schemas.mjs`.
@@ -477,12 +581,16 @@ node docs/manual/maintain.mjs --audit
 
 ### Milestone E — Optional Foundry adapters (skippable)
 
-### Slice 12 — Foundry-ready evaluation export (offline) [parallel-safe] (group D)
+### Slice 12 — Foundry-ready evaluation export (offline) [sequential]
 
 **Depends On**: Slice 7, Slice 10
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-004@r1` (`## Shared Contract`, evaluation export/redaction)
+**Decision Refs**: `D1@r1`, `D5@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; optional Foundry adapter, Unavailable)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, **Security Posture**, then this slice's Context Files. **Re-verify** the Foundry Evaluations dataset formats on Microsoft Learn and cite the page and date in the retro; stop if they differ from A17.
 2. New `pforge-mcp/eval-export.mjs`: `pforge eval export --format foundry-jsonl --run <id|latest> [--out <file>] [--include-content]` writes one JSON object per slice: `run_id`, `slice`, `model`, `gate_passed`, `retries`, `cost_usd`, `duration_ms`, `scope_violations`, `files_changed`, `routing_source`. With `--include-content` it also writes `query` (the slice title and tasks read from the plan file named in `run.json`, with `query_source: "plan"`; the assembled worker prompt is not kept in run artifacts, so it cannot be exported) and `response` (the STDOUT section of `slice-<n>-log.txt`, last attempt), the separate input and output shape in A17, each truncated and passed through `redactText` from the shared `pforge-mcp/redaction.mjs` (task 3). Without the flag a row is metadata only and cannot feed a quality evaluator; the command says so. No network, no dependency.
 3. Create the shared `pforge-mcp/redaction.mjs` exporting `redactText` and `redactValue` (deep, for objects and arrays). No shared helper exists today: `testbed/defect-log.mjs` keeps a private copy of six secret patterns, and the diff classifier has a separate detection list. Extract the testbed's patterns, add a private-key block and `password` / `api_key` style assignments, and make `testbed/defect-log.mjs` import the module so its existing tests stay green. Leave the classifier's detection list alone. Slice 13 and later work reuse the module.
@@ -505,8 +613,13 @@ node -e 'const s=require("fs").readFileSync("pforge-mcp/testbed/defect-log.mjs",
 
 **Depends On**: Slice 12; **D1 merged**
 **Context Files**: `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-004@r1` (`## Shared Contract`, optional Foundry boundary)
+**Decision Refs**: `D1@r1`, `D5@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; optional Foundry adapter, Unavailable)
+**Approval Gate**: verify the `PROJECT-PRINCIPLES.md` D1 amendment is merged into `planning/main` before delegation; the 2026-11-21 decision alone is necessary but not the effective-date evidence.
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence, including the effective D1 merge. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A11, A15 and A17, **Scope Contract → Forbidden**, **Security Posture**, Required Decision D1 (confirm it is merged; if not, stop), then this slice's Context Files. **Re-verify** on Microsoft Learn the external-agent registration and Evaluations REST pages (https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/register-external-agent and the Evaluations how-to), including GA or preview labels and the token scope; cite pages and dates in the retro. If an API shape or maturity differs from the assumptions, stop.
 2. New directory `pforge-mcp/foundry/`: `client.mjs` (Node `fetch`; token from `@azure/identity` when installed, otherwise `FOUNDRY_ACCESS_TOKEN`; the endpoint from `foundry.projectEndpoint`), `register.mjs` (create the external-agent record with `definition.kind: "external"` and `otel_agent_id` equal to `telemetry.agentId`), `evals.mjs` (create an evaluation and run from the Slice 12 JSONL, poll to completion, map per-row pass or fail; advisory only). Foundry's quality evaluators read `query` and `response` (A17), so a run needs rows exported with `--include-content`; without it nothing is judged and the command reports `Skipped` and sends nothing, never a pass.
 3. CLI in both shells: `pforge foundry register [--dry-run | --apply]` (**dry-run is the default**: it prints the exact request, passed through `redactText`) and `pforge foundry eval --run <id> [--include-content] [--fail-on-fail]` (exit 0 unless `--fail-on-fail`).
@@ -531,8 +644,12 @@ node -e 'const s=require("fs").readFileSync("docs/integrations/foundry-evaluatio
 
 **Depends On**: Slice 11
 **Context Files**: `.github/instructions/aci-design.instructions.md`, `.github/instructions/security.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-005@r1` (`## Shared Contract`, annotations)
+**Decision Refs**: `D9@r1`, `D11@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; permission decision)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, Required Decision D9, then this slice's Context Files, and read how `tools/list` is built in `server/tool-definitions.mjs` and the `TOOL_METADATA` fields `writesFiles`, `network`, `risk`, `sideEffects`. **Re-verify** the annotation fields in the MCP specification page and what Copilot code review requires (`readOnlyHint`), and cite them with dates in the retro.
 2. Emit `annotations` on every tool in `tools/list`, derived from existing metadata: `readOnlyHint` (writes nothing, no side effects), `destructiveHint` (high risk and writes), `idempotentHint` where declared, `openWorldHint` (network), and `title`. No tool is renamed or removed.
 3. Add the guard test "no code under `pforge-mcp/` branches on annotations" (source scan) and a table test that every tool has annotations consistent with its metadata.
@@ -553,8 +670,12 @@ node scripts/generate-well-known.mjs --check
 
 **Depends On**: Slice 4
 **Context Files**: `.github/instructions/architecture-principles.instructions.md`, `.github/instructions/testing.instructions.md`
+**Contract Refs**: `C-005@r1` (`## Shared Contract`, SDK adapter)
+**Decision Refs**: `D8@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`; optional adapter, compatibility)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify the Decision Ledger approval evidence. If a revision is absent, stale, or an upstream dependency changed, stop and reopen transitive dependents before editing.
 1. **Orient first (no edits yet):** read **Assumptions** A13, **Scope Contract → Forbidden**, Required Decision D8, then this slice's Context Files, and read `sdk-worker.mjs` (`_defaultCreateSession`, BYOK handling), `orchestrator/copilot-live-models.mjs`, `scripts/sync-copilot-pricing.mjs`. **Re-verify** the v2 breaking-changes page (https://github.com/microsoft/copilot-sdk/blob/main/docs/v2-breaking-changes.md) and the package's `engines`, and cite them with dates in the retro.
 2. Write `docs/research/copilot-sdk-v2-migration.md`: what changed (option shapes, `mode`, the singular `provider`, the required permission callback, the runtime package size), every file that must change, a go/no-go checklist, and the rollback plan. This is the evidence for D8.
 3. Add `orchestrator/copilot-sdk-adapter.mjs`: loads `@microsoft/copilot-sdk` when installed, otherwise `@github/copilot-sdk`, lazily and with a clear "not installed" error, and normalises `createSession` options, event shapes and permission-request shapes for both behind the existing `_defaultCreateSession` seam. `package.json` dependencies are **unchanged**.
@@ -574,8 +695,12 @@ node -e 'if(!require("fs").existsSync("docs/research/copilot-sdk-v2-migration.md
 
 **Depends On**: Slice 1, Slice 2, Slice 3, Slice 4, Slice 5, Slice 6, Slice 7, Slice 8, Slice 9, Slice 10, Slice 11, Slice 12, Slice 13, Slice 14, Slice 15
 **Context Files**: `.github/instructions/release-checklist.instructions.md`, `.github/instructions/ai-plan-hardening-runbook.instructions.md`, `.github/instructions/status-reporting.instructions.md`
+**Contract Refs**: `C-001@r1`–`C-005@r1` (`## Shared Contract`)
+**Decision Refs**: `D1@r1`–`D12@r1` (`## Required Decisions → Decision Ledger`)
+**Language Ref**: `L-001@r1` (`## Domain Language`, whole vocabulary)
 
 Tasks:
+0. **Read/verify design context (blocking):** load this slice's exact `Contract Refs`, `Decision Refs`, and `Language Ref` revisions above and verify all D1–D12 approval evidence. If any upstream decision changed, stop, reopen every dependent contract/slice, and record the new revision before editing.
 1. **Orient first (no edits yet):** read **Scope Contract → Forbidden**, **Acceptance Criteria**, then this slice's Context Files.
 2. Docs: describe the hook contract and migration, the folder-trust requirement for hooks in prompt mode (A16), root `.mcp.json`, permission policy, `scope.enforce`, the CI backstop and rulesets, the telemetry changes, the local provider, router attribution, routing records and the scorecard, the optional Foundry commands and the SDK v2 seam in the capabilities doc, the manual chapters that already cover each topic, and `docs/forge-directory-schema.md` for any new `.forge` artifact. Regenerate generated docs.
 3. `docs/research/enterprise-fleet-readiness.md` §11: add a dated addendum (2026-11) stating that hosted agents are GA with a Python or C# runtime (Node works as a client) and are a viable optional remote worker, that external-agent registration is the recommended observability path, that the evaluation-driven Optimizer only tunes agents Foundry runs (preview skill optimization from traces also accepts external agents), and that OpenAI-model tuning is being retired on dated 2027 schedules while MAI and open-weight tuning is in preview, linking this plan. Do not rewrite the original analysis.
@@ -604,6 +729,8 @@ node -e 'const c=require("fs").readFileSync("docs/plans/Phase-63-PLATFORM-ALIGN-
 
 ## Re-anchor Checkpoints
 
+- **After every slice (lightweight):** answer yes/no: (1) am I still inside the slice `**Files**` and Forbidden list; (2) are its Contract/Decision/Language refs current and approved; (3) did the exact validation gate pass; (4) did any assumption, dependency, or owner approval change? Any `no` or drift answer halts and invokes a full re-anchor.
+- **After Slices 3, 6, 9, 12, and 15 (full):** re-read this plan's Scope Contract, Stop Conditions, Shared Contract, Decision Ledger and current DAG, reopen transitive dependent decisions if an upstream choice changed, then re-run the plan parser and gate lint before continuing.
 - **After Slice 1**: re-read A2 and D2. The golden fixtures agree across JS, Bash and PowerShell, and the live observation (task 5) is recorded or explicitly deferred with the reason.
 - **After Slice 3**: confirm every change so far is additive: no Local-dialect behaviour was removed, `.vscode/mcp.json` is unchanged.
 - **After Slice 5**: re-read D3 and D4. With defaults, no slice that passes today fails.
@@ -634,6 +761,7 @@ node -e "process.chdir('pforge-mcp'); require('child_process').execSync('npx vit
 - **Build or test failure**: a validation gate fails and the root cause is not found within 30 minutes.
 - **Scope violation**: the slice needs to change a file outside its **Files** list → stop, revert that change, and report.
 - **Budget**: cumulative cost exceeds 25 % over the estimate for the chosen quorum mode → stop and re-plan.
+- **Security breach**: any secret disclosure, unapproved network egress, dependency introduction, or authorization bypass is observed → stop immediately, preserve evidence, and file via `forge_meta_bug_file`.
 
 ## Rollback
 
@@ -641,13 +769,14 @@ Every behaviour change is gated by a new `.forge.json` key whose default preserv
 
 ## Definition of Done
 
-- [ ] All 16 slices complete with gates passing (Slice 13 may be skipped only if the D1 amendment is withdrawn or never merged, recorded in the retro)
+- [ ] All 16 slices complete with gates passing (a later owner amendment is required to skip an approved slice; the D1 effective-date gate can defer Slice 13 without redefining it as complete)
 - [ ] Every **MUST** traceable to a passing test or gate
 - [ ] Full pforge-mcp suite green, `server.mjs --check` green, drift checkers green
 - [ ] Live observation of the hook deny recorded (Slice 1 task 5) or deferred with the reason
 - [ ] Reviewer Gate passed (zero 🔴 Critical)
 - [ ] D1, D3, D4 and D8 outcomes recorded (approved 2026-11-21); the D1 amendment is merged into `planning/main` through the Governance process before Slice 13 starts
 - [ ] Plan status header rewritten to ✅ Complete and `## What actually shipped` appended (Slice 16)
+- [ ] Every affected slice/handoff used current `Contract Refs`, `Decision Refs`, and `Language Ref` and verified approval evidence
 
 ## Post-Mortem (to fill at completion)
 

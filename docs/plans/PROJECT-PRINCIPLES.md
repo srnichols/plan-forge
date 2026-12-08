@@ -5,7 +5,7 @@
 > phase plan in `docs/plans/` is validated against this file. Drift detected
 > here halts execution.
 >
-> **Last Updated**: 2026-11-21 (Principle 7 amended for optional integrations, Phase-63 D1, owner-approved 2026-11-21 and effective when the PR merges into `planning/main`, see Amendment history under Governance; Node.js floor corrected to 22.12+, pending owner approval per Governance below)
+> **Last Updated**: 2026-11-21 (Principle 7 amended for optional integrations, Phase-63 D1, owner-approved 2026-11-21 and effective when this PR merges into `planning/main`, see Amendment history under Governance)
 > **Governance**: Requires human approval to amend (no AI-only edits).
 > **Lives on**: `planning/main` branch only (this file is dev-internal, NOT
 > shipped to consuming projects — the consumer-facing template is
@@ -66,7 +66,7 @@ Locked-in choices for Plan Forge's own runtime and tooling. Do NOT suggest alter
 
 | Category | Commitment | Alternatives Rejected | Decision Date |
 |----------|-----------|----------------------|---------------|
-| **Runtime** | Node.js 22.12+ (ESM only, `.mjs`) | TypeScript build pipeline, Deno, Bun | 2025-04 (founding); floor raised from 18 to 22.12 in v3.29.0 (2026-10) |
+| **Runtime** | Node.js 18+ (ESM only, `.mjs`) | TypeScript build pipeline, Deno, Bun | 2025-04 (founding) |
 | **Type system** | JSDoc annotations where types matter | TypeScript build step (breaks the no-build promise) | 2025-04 |
 | **MCP transport** | `@modelcontextprotocol/sdk` stdio + HTTP | Hand-rolled JSON-RPC, gRPC | 2025-06 |
 | **Dashboard server** | `express` (5.x) | Fastify, Koa, native `http` (more boilerplate for the static + WS surface) | 2025-08 |
@@ -191,8 +191,9 @@ or the `plan-hardener` agent first.
 >   playwright, vitest"), which no longer matched `pforge-mcp/package.json`. Earlier
 >   analyses that cited Principle 7 against optional external-service adapters do not
 >   apply to adapters that meet the four conditions.
->   *Approval:* owner (srnichols), 2026-11-21, recorded in the Phase-63 plan. Takes effect
->   when the PR carrying it is merged into `planning/main`.
+>   *Approval:* owner (srnichols), 2026-11-21, recorded in the Phase-63 plan and
+>   reaffirmed before this PR was created. Takes effect when this PR merges into
+>   `planning/main`.
 
 **Where this file is enforced:**
 > - [`.github/instructions/project-principles.instructions.md`](../../.github/instructions/project-principles.instructions.md) auto-loads this file's rules into every Copilot session when it exists

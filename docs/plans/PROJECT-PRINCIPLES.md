@@ -5,7 +5,7 @@
 > phase plan in `docs/plans/` is validated against this file. Drift detected
 > here halts execution.
 >
-> **Last Updated**: 2026-05-18
+> **Last Updated**: 2026-11-21 (Principle 7 amended for optional integrations, Phase-63 D1, owner-approved 2026-11-21 and effective when this PR merges into `planning/main`, see Amendment history under Governance)
 > **Governance**: Requires human approval to amend (no AI-only edits).
 > **Lives on**: `planning/main` branch only (this file is dev-internal, NOT
 > shipped to consuming projects — the consumer-facing template is
@@ -55,7 +55,7 @@
 | 4 | **TDD for business logic** | Red-Green-Refactor. Every `forge_*` tool, orchestrator pathway, and cost calculation has a vitest test | Slice ships an MCP tool, gate runner, or cost estimator with no test; or tests written after the fact as box-checking |
 | 5 | **Cross-platform / CLI parity** | Every `.ps1` has a `.sh` equivalent. Every path uses `path.join`. Every shell-out uses `spawn` with explicit args (never string interpolation) | A Windows-only or Unix-only code path lands; a script forks the user's OS handling without matching parity |
 | 6 | **Self-hosting (dogfood) commitment** | Every Plan Forge feature ships via a hardened Plan Forge phase plan executed by `forge_run_plan` | A feature lands as a direct `git commit` to `master` without a phase plan on `planning/main` documenting the work |
-| 7 | **Lean dependencies** | The runtime stays small: MCP SDK, ws, express, sharp, playwright, vitest. New dependencies require explicit justification in the plan's Required Decisions | A slice adds a dependency without a Required Decision entry; or pulls in a heavy framework (Next.js, NestJS, etc.) for something `node:http` could do |
+| 7 | **Lean dependencies, optional integrations** | The default install stays small and every new dependency needs a Required Decision. Integrations with external services (Microsoft Foundry, Azure Monitor, local model servers) are allowed when they are (a) off by default and enabled only by explicit configuration; (b) absent from default installs and startup, using Node's standard library or an already-optional dependency, and loaded lazily so the server starts cleanly without them; (c) dry-run or read-only by default, never sending repository content without an explicit flag; (d) honest when unavailable: they report `Unavailable`, never a false pass | A slice adds a dependency without a Required Decision entry; or pulls in a heavy framework (Next.js, NestJS, etc.) for something `node:http` could do; or adds an integration as a non-optional dependency, imports it at startup, sends content by default, or lets an unavailable integration pass |
 | 8 | **Branch model integrity** | Phase plans live on `planning/main`. Consumer-facing code lives on `master`. Sync is automated. | A phase plan file lands on `master`, OR `planning/main` deletes a dev artifact that master also deleted (defeats the `-s ours` guard) |
 
 ---
@@ -176,6 +176,24 @@ or the `plan-hardener` agent first.
 > Project owner (srnichols) only. Even AI agents acting on the owner's behalf
 > in autonomous mode must surface the diff for explicit approval before merging
 > a PR against this file.
+
+**Amendment history**
+> - **2026-11-21: Principle 7 (Phase-63, Required Decision D1).**
+>   *What changed:* retitled "Lean dependencies, optional integrations". The rule now
+>   allows integrations with external services (Microsoft Foundry, Azure Monitor, local
+>   model servers) when they are off by default, absent from default installs and
+>   startup, dry-run or read-only by default, and honest when unavailable. The two
+>   existing violation signals are kept and four are added.
+>   *Why:* Phase-63 adds optional Foundry and local-model adapters, which a rule written
+>   only about runtime dependencies cannot express. Dependency discipline is unchanged:
+>   every new dependency still needs a Required Decision (Forbidden Pattern 15 stands).
+>   *Superseded:* the explicit runtime-dependency list ("MCP SDK, ws, express, sharp,
+>   playwright, vitest"), which no longer matched `pforge-mcp/package.json`. Earlier
+>   analyses that cited Principle 7 against optional external-service adapters do not
+>   apply to adapters that meet the four conditions.
+>   *Approval:* owner (srnichols), 2026-11-21, recorded in the Phase-63 plan and
+>   reaffirmed before this PR was created. Takes effect when this PR merges into
+>   `planning/main`.
 
 **Where this file is enforced:**
 > - [`.github/instructions/project-principles.instructions.md`](../../.github/instructions/project-principles.instructions.md) auto-loads this file's rules into every Copilot session when it exists

@@ -11,6 +11,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Smith",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "diagnose",
       "inspect",
@@ -58,6 +64,12 @@
           "description": "Run optional depth checks (instruction-file applyTo, copilot-instructions length)"
         }
       }
+    },
+    "annotations": {
+      "title": "GitHub Status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "diagnose",
@@ -117,6 +129,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "GitHub Metrics",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
     },
     "intent": [
       "metrics",
@@ -178,6 +196,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Delegate Review",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "review",
       "delegate",
@@ -237,6 +261,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Team Dashboard",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "team",
       "coordination",
@@ -289,6 +319,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Team Activity",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "read",
       "team",
@@ -337,6 +373,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Validate",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "validate",
       "check",
@@ -383,6 +425,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Sweep",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "scan",
       "audit",
@@ -425,6 +473,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "read",
@@ -483,6 +537,12 @@
         "plan"
       ]
     },
+    "annotations": {
+      "title": "Diff",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "compare",
       "drift-detect",
@@ -535,6 +595,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Diff Stats",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "classify",
@@ -617,6 +683,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Ext Search",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "search",
       "browse",
@@ -663,6 +735,12 @@
       "required": [
         "name"
       ]
+    },
+    "annotations": {
+      "title": "Ext Info",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "read",
@@ -715,6 +793,12 @@
       "required": [
         "name"
       ]
+    },
+    "annotations": {
+      "title": "New Phase",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "create",
@@ -782,6 +866,12 @@
       "required": [
         "plan"
       ]
+    },
+    "annotations": {
+      "title": "Analyze",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "analyze",
@@ -851,6 +941,12 @@
       "required": [
         "file"
       ]
+    },
+    "annotations": {
+      "title": "Diagnose",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "analyze",
@@ -965,6 +1061,12 @@
         "plan"
       ]
     },
+    "annotations": {
+      "title": "Run Plan",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "execute",
       "automate",
@@ -1068,6 +1170,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Abort",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "stop",
       "cancel",
@@ -1116,6 +1224,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Plan Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "read",
@@ -1177,6 +1291,12 @@
           "description": "Recent run directories to include in the scorecard (default: 20)"
         }
       }
+    },
+    "annotations": {
+      "title": "Cost Report",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "read",
@@ -1261,6 +1381,12 @@
       "required": [
         "planPath"
       ]
+    },
+    "annotations": {
+      "title": "Estimate Quorum",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "estimate",
@@ -1381,6 +1507,12 @@
         "sliceNumber"
       ]
     },
+    "annotations": {
+      "title": "Estimate Slice",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "estimate",
       "cost",
@@ -1440,6 +1572,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Capabilities",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "discover",
@@ -1515,6 +1653,12 @@
       "required": [
         "targetPath"
       ]
+    },
+    "annotations": {
+      "title": "Watch",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "observe",
@@ -1639,6 +1783,12 @@
         "targetPath"
       ]
     },
+    "annotations": {
+      "title": "Watch Live",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "observe",
       "stream",
@@ -1700,6 +1850,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Memory Report",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "memory-report",
@@ -1773,6 +1929,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Tool Profile",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "configure",
       "tools",
@@ -1837,6 +1999,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Skill Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "read",
       "status",
@@ -1887,6 +2055,12 @@
       "required": [
         "skill"
       ]
+    },
+    "annotations": {
+      "title": "Run Skill",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "execute",
@@ -1950,6 +2124,12 @@
           "description": "File path to write output relative to project dir (optional — returns content if omitted)"
         }
       }
+    },
+    "annotations": {
+      "title": "Org Rules",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "generate",
@@ -2039,6 +2219,12 @@
         "rawIdea"
       ]
     },
+    "annotations": {
+      "title": "Crucible Submit",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "crucible",
       "submit",
@@ -2114,6 +2300,12 @@
         "id"
       ]
     },
+    "annotations": {
+      "title": "Crucible Ask",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "crucible",
       "interview",
@@ -2184,6 +2376,12 @@
         "id"
       ]
     },
+    "annotations": {
+      "title": "Crucible Preview",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "crucible",
       "preview",
@@ -2243,6 +2441,12 @@
       "required": [
         "id"
       ]
+    },
+    "annotations": {
+      "title": "Crucible Finalize",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "crucible",
@@ -2326,6 +2530,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Crucible List",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "crucible",
       "list",
@@ -2379,6 +2589,12 @@
       "required": [
         "id"
       ]
+    },
+    "annotations": {
+      "title": "Crucible Abandon",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "crucible",
@@ -2444,6 +2660,12 @@
       "required": [
         "source"
       ]
+    },
+    "annotations": {
+      "title": "Crucible Import",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "crucible",
@@ -2520,6 +2742,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Crucible Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "crucible",
       "status",
@@ -2574,6 +2802,12 @@
           "description": "Optional correlation id to thread this scan to an upstream smelt / plan / run. When omitted, one is minted."
         }
       }
+    },
+    "annotations": {
+      "title": "Tempering Scan",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "tempering",
@@ -2663,6 +2897,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Tempering Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "tempering",
       "status",
@@ -2726,6 +2966,12 @@
           "command"
         ]
       }
+    },
+    "annotations": {
+      "title": "Tempering Run",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "tempering",
@@ -2838,6 +3084,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Tempering Approve Baseline",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "approve",
       "baseline",
@@ -2927,6 +3179,12 @@
           }
         }
       }
+    },
+    "annotations": {
+      "title": "Tempering Drain",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "tempering",
@@ -3057,6 +3315,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Triage Route",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "tempering",
       "triage",
@@ -3142,6 +3406,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Classifier Issue",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
     },
     "intent": [
       "file-issue",
@@ -3264,6 +3534,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Bug Register",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "tempering",
       "bug",
@@ -3358,6 +3634,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Bug List",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "tempering",
       "bug",
@@ -3428,6 +3710,12 @@
           "description": "Optional note about the transition"
         }
       }
+    },
+    "annotations": {
+      "title": "Bug Update Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "tempering",
@@ -3505,6 +3793,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Bug Validate Fix",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "validate-fix",
@@ -3638,6 +3932,12 @@
         "content"
       ]
     },
+    "annotations": {
+      "title": "Memory Capture",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "capture",
       "remember",
@@ -3710,6 +4010,12 @@
           "description": "Project directory used to locate mcp.json (default: server CWD)"
         }
       }
+    },
+    "annotations": {
+      "title": "Brain Test",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "test",
@@ -3804,6 +4110,12 @@
       "required": [
         "source"
       ]
+    },
+    "annotations": {
+      "title": "Brain Replay",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "replay",
@@ -3931,6 +4243,12 @@
         "outputPath"
       ]
     },
+    "annotations": {
+      "title": "Generate Image",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "create",
       "generate",
@@ -4005,6 +4323,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Drift Report",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "drift-detect",
@@ -4096,6 +4420,12 @@
         "description"
       ]
     },
+    "annotations": {
+      "title": "Incident Capture",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "capture-incident",
       "record-outage",
@@ -4178,6 +4508,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Regression Guard",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "regression-check",
       "gate-validation",
@@ -4254,6 +4590,12 @@
         "plan"
       ]
     },
+    "annotations": {
+      "title": "Runbook",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "generate-runbook",
       "document-plan",
@@ -4321,6 +4663,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Hotspot",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "churn-analysis",
@@ -4395,6 +4743,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Health Trend",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "health",
@@ -4496,6 +4850,12 @@
       },
       "required": []
     },
+    "annotations": {
+      "title": "Alert Triage",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "triage-alerts",
       "prioritize-incidents",
@@ -4584,6 +4944,12 @@
         "version"
       ]
     },
+    "annotations": {
+      "title": "Deploy Journal",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "record-deploy",
       "log-deployment",
@@ -4647,6 +5013,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Dep Watch",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "dep-scan",
@@ -4721,6 +5093,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Diff Classify",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "diff-classify",
       "commit-guard",
@@ -4792,6 +5170,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Secret Scan",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "secret-scan",
@@ -4874,6 +5258,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Env Diff",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "env-diff",
@@ -4966,6 +5356,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Fix Proposal",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "fix-proposal",
@@ -5071,6 +5467,12 @@
       },
       "required": []
     },
+    "annotations": {
+      "title": "Quorum Analyze",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "quorum-analyze",
       "quorum-prompt",
@@ -5144,6 +5546,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Liveguard Run",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "liveguard-run",
@@ -5245,6 +5653,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Home Snapshot",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "shop-floor-overview",
@@ -5362,6 +5776,12 @@
         "title"
       ]
     },
+    "annotations": {
+      "title": "Review Add",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "review",
       "queue",
@@ -5455,6 +5875,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Review List",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "review",
       "queue",
@@ -5528,6 +5954,12 @@
         "resolution",
         "resolvedBy"
       ]
+    },
+    "annotations": {
+      "title": "Review Resolve",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "review",
@@ -5616,6 +6048,12 @@
         "bugId",
         "mode"
       ]
+    },
+    "annotations": {
+      "title": "Delegate To Agent",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "delegate",
@@ -5709,6 +6147,12 @@
         "payload"
       ]
     },
+    "annotations": {
+      "title": "Notify Send",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "notify",
       "send",
@@ -5783,6 +6227,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Notify Test",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "notify",
@@ -5861,6 +6311,12 @@
       "required": [
         "query"
       ]
+    },
+    "annotations": {
+      "title": "Search",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "search",
@@ -5978,6 +6434,12 @@
       },
       "required": []
     },
+    "annotations": {
+      "title": "Timeline",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "timeline",
       "history",
@@ -6067,6 +6529,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Doctor Quorum",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "quorum viability",
@@ -6161,6 +6629,12 @@
       "required": [
         "scenarioId"
       ]
+    },
+    "annotations": {
+      "title": "Testbed Run",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "test",
@@ -6366,6 +6840,12 @@
         "message"
       ]
     },
+    "annotations": {
+      "title": "Master Ask",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    },
     "intent": [
       "ask",
       "reason",
@@ -6523,6 +7003,12 @@
       "required": [
         "action"
       ]
+    },
+    "annotations": {
+      "title": "Master Observe",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
     },
     "intent": [
       "observe",
@@ -6704,6 +7190,12 @@
       },
       "required": []
     },
+    "annotations": {
+      "title": "Master Audit",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    },
     "intent": [
       "audit",
       "cto",
@@ -6816,6 +7308,12 @@
       },
       "required": []
     },
+    "annotations": {
+      "title": "Testbed Findings",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "query",
       "findings",
@@ -6883,6 +7381,12 @@
       "required": [
         "input"
       ]
+    },
+    "annotations": {
+      "title": "Export Plan",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "convert",
@@ -6955,6 +7459,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Sync Memories",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "sync",
@@ -7042,6 +7552,12 @@
       },
       "required": []
     },
+    "annotations": {
+      "title": "Sync Instructions",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "sync",
       "copilot",
@@ -7116,6 +7632,12 @@
         }
       },
       "required": []
+    },
+    "annotations": {
+      "title": "Testbed Happypath",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "test",
@@ -7243,6 +7765,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Meta Bug File",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    },
     "intent": [
       "self-repair",
       "meta-bug",
@@ -7348,6 +7876,12 @@
         "type"
       ]
     },
+    "annotations": {
+      "title": "Graph Query",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "graph",
       "query",
@@ -7416,6 +7950,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Patterns List",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "list",
       "patterns",
@@ -7474,6 +8014,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Lattice Index",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "lattice",
@@ -7537,6 +8083,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Lattice Stat",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "lattice",
@@ -7609,6 +8161,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Lattice Query",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "lattice",
       "query",
@@ -7678,6 +8236,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Lattice Callers",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "lattice",
@@ -7754,6 +8318,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Lattice Blast",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "lattice",
@@ -7842,6 +8412,12 @@
         "query"
       ]
     },
+    "annotations": {
+      "title": "Local Search",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "semantic-search",
       "local-recall",
@@ -7914,6 +8490,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Embedding Status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "embedding",
       "status",
@@ -7980,6 +8562,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Local Recall Status",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "local-recall",
@@ -8074,6 +8662,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Audit Export",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "audit",
       "export",
@@ -8152,6 +8746,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Anvil Stat",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "anvil",
       "cache",
@@ -8211,6 +8811,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Anvil Clear",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
     "intent": [
       "anvil",
       "cache",
@@ -8268,6 +8874,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Anvil Rebuild",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
     },
     "intent": [
       "anvil",
@@ -8334,6 +8946,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Anvil DLQ List",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "anvil",
       "dlq",
@@ -8387,6 +9005,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Anvil DLQ Drain",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    },
     "intent": [
       "anvil",
       "dlq",
@@ -8435,6 +9059,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Hallmark Show",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "hallmark",
@@ -8499,6 +9129,12 @@
         }
       }
     },
+    "annotations": {
+      "title": "Hallmark Verify",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
     "intent": [
       "hallmark",
       "verify",
@@ -8549,6 +9185,12 @@
           "description": "Project directory (default: current)"
         }
       }
+    },
+    "annotations": {
+      "title": "Pipelines List",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
     },
     "intent": [
       "pipelines",

@@ -307,7 +307,12 @@ Convert Copilot cloud agent session plans into hardened Plan Forge format. Parse
 
 #### C4. Fine-Grained Tool Approval
 
-Classify MCP tools by risk level (auto-approvable vs require confirmation). Depends on VS Code proposed API stabilization.
+Publish conservative MCP annotations for tool discovery and classify tools
+from the same `TOOL_METADATA` that owns their write, network, risk, and
+side-effect facts. Annotations are hints only and never authorize a call.
+Actual availability and approval come from the host: workspace `.mcp.json`
+`tools` allowlists, Copilot CLI `--available-tools` / `--deny-tool`, and managed
+`permissions.deny`, `permissions.ask`, and `permissions.allow` rules.
 
 ### v2.14 Phase D — Watch List
 

@@ -14,7 +14,7 @@ import { isOpenBrainConfigured } from "../memory.mjs";
 import { TOOL_NAMES } from "../enums.mjs";
 import { DEFAULT_FORGE_MASTER_ROUTER_MODEL } from "../orchestrator/constants.mjs";
 
-import { TOOL_METADATA, WORKFLOWS } from "./tool-metadata.mjs";
+import { buildToolAnnotations, TOOL_METADATA, WORKFLOWS } from "./tool-metadata.mjs";
 import { CLI_SCHEMA, CONFIG_SCHEMA } from "./schemas.mjs";
 import { VERSION, APP_VERSION, SYSTEM_REFERENCE } from "./reference.mjs";
 import { INNER_LOOP_SURFACE } from "./subsystems.mjs";
@@ -189,7 +189,11 @@ function buildCapabilityTools(mcpTools) {
     name,
     description: TOOL_METADATA[name]?.intent?.[0] || name,
   }));
-  return tools.map((tool) => ({ ...tool, ...(TOOL_METADATA[tool.name] || {}) }));
+  return tools.map((tool) => ({
+    ...tool,
+    ...(TOOL_METADATA[tool.name] || {}),
+    annotations: buildToolAnnotations(tool),
+  }));
 }
 
 function readCapabilityInputs(cwd) {

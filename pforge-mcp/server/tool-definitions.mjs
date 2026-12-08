@@ -1,6 +1,7 @@
 // ─── Tool Definitions ─────────────────────────────────────────────────
-// Pure data: MCP tool schemas (name, description, inputSchema)
-// Only imports: model-default constants and enums, so descriptions and enums cannot drift from runtime values.
+// Pure data: MCP tool schemas (name, description, inputSchema, annotations)
+// Imports shared constants and capability metadata so schemas and annotations cannot drift from runtime values.
+import { buildToolAnnotations } from "../capabilities/tool-metadata.mjs";
 import { DEFAULT_ESTIMATE_MODEL, DEFAULT_WATCHER_MODEL } from "../orchestrator/constants.mjs";
 import { ANALYZE_MODES, MEMORY_ORIGINS, MEMORY_TAG_RULES, MEMORY_VISIBILITY } from "../enums.mjs";
 
@@ -1593,4 +1594,7 @@ export const TOOLS = [
       },
     },
   },
-];
+].map((tool) => ({
+  ...tool,
+  annotations: buildToolAnnotations(tool),
+}));

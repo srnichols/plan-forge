@@ -2478,6 +2478,59 @@ export const TOOL_METADATA = {
   },
 };
 
+const TOOL_TITLE_WORDS = Object.freeze({
+  api: "API",
+  ci: "CI",
+  cli: "CLI",
+  dlq: "DLQ",
+  github: "GitHub",
+  mcp: "MCP",
+  openbrain: "OpenBrain",
+  otel: "OTel",
+  pr: "PR",
+  sdk: "SDK",
+  url: "URL",
+});
+
+const DESTRUCTIVE_SIDE_EFFECT_PATTERN = /\b(?:clear(?:s)?|delete(?:s)?|destroy(?:s)?|drain|purge|remove(?:s)?)\b/i;
+
+function buildToolTitle(name) {
+  return name.replace(/^forge_/, "")
+    .split("_")
+    .map((word) => TOOL_TITLE_WORDS[word] ?? `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
+    .join(" ");
+}
+
+/**
+ * Derive MCP tool annotations from the authoritative capability metadata.
+ * These values are advisory hints; authorization must never read them.
+ * @param {{ name: string, title?: string }} tool
+ * @returns {{
+ *   title: string,
+ *   readOnlyHint: boolean,
+ *   destructiveHint: boolean,
+ *   openWorldHint: boolean,
+ *   idempotentHint?: boolean
+ * }}
+ */
+export function buildToolAnnotations(tool) {
+  const metadata = TOOL_METADATA[tool.name] ?? {};
+  const hasDestructiveSideEffect = metadata.sideEffects?.some(
+    (effect) => DESTRUCTIVE_SIDE_EFFECT_PATTERN.test(effect),
+  ) ?? false;
+  const annotations = {
+    title: metadata.title ?? tool.title ?? buildToolTitle(tool.name),
+    readOnlyHint: metadata.writesFiles === false && metadata.sideEffects?.length === 0,
+    destructiveHint: metadata.writesFiles === true
+      && (metadata.risk === "high" || hasDestructiveSideEffect),
+    openWorldHint: metadata.network === true,
+  };
+  if (typeof metadata.idempotent === "boolean") {
+    annotations.idempotentHint = metadata.idempotent;
+  }
+  return annotations;
+}
+
 export const WORKFLOWS = {
   "execute-plan": {
     description: "Run a plan with cost awareness",

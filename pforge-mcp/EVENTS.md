@@ -122,6 +122,34 @@ outside scope.
 | `forbiddenHits` | array | Up to 50 forbidden paths that changed. |
 | `reason` | string | `scope-violation`, `scope-escape`, or `forbidden-path`. |
 
+### `routing-decision`
+Emitted once per completed slice attempt set. The payload is bounded to one
+chosen model, at most eight considered candidates, and no more than 1 KiB.
+It never contains prompt content, credentials, request bodies, or raw provider
+rejection messages.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sliceNumber` | string | Slice identifier. |
+| `chosen` | string | Chosen or routed model identifier. |
+| `source` | string | `override`, `plan-tag`, `autoTier`, `escalation`, or `default`. |
+| `considered` | array | Up to eight `{ model, score?, samples?, rejectedBecause? }` rows. |
+| `reason` | string | Bounded, deterministic explanation. |
+
+```json
+{
+  "type": "routing-decision",
+  "sliceNumber": "3",
+  "chosen": "gpt-6-luna",
+  "source": "autoTier",
+  "considered": [
+    { "model": "auto", "score": 0.95, "samples": 12 },
+    { "model": "gpt-6-luna", "rejectedBecause": "higher-cost" }
+  ],
+  "reason": "Auto-tier 'balance' selected the worker model for complexity 5."
+}
+```
+
 ### `connected`
 Sent to client on connection. Includes event history replay.
 

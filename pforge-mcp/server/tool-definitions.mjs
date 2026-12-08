@@ -227,7 +227,7 @@ export const TOOLS = [
   },
   {
     name: "forge_plan_status",
-    description: "Get the status of the latest plan execution run. Shows per-slice results, token usage, duration, and overall status from .forge/runs/.",
+    description: "Get the status of the latest plan execution run. Shows per-slice results, token usage, duration, overall status, and a bounded routing summary { source, chosen } from .forge/runs/.",
     inputSchema: {
       type: "object",
       properties: {

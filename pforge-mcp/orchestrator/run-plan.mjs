@@ -6,7 +6,7 @@ import { resolve, basename, dirname, join, relative, extname, isAbsolute } from 
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { QUORUM_MODES, SCOPE_VIOLATION_EVENT, WATCHER_MODES } from "../enums.mjs";
+import { QUORUM_MODES, ROUTING_DECISION_EVENT, SCOPE_VIOLATION_EVENT, WATCHER_MODES } from "../enums.mjs";
 import { createTraceContext, createTelemetryHandler, writeManifest, appendRunIndex, addLogSummary } from "../telemetry.mjs";
 import { recordActivity } from "../team-activity.mjs";
 import { isOpenBrainConfigured, buildMemorySearchBlock, buildMemoryCaptureBlock, buildReflexionBlock, buildTrajectorySuffix, extractTrajectory, writeTrajectory, retrieveAutoSkills, buildAutoSkillContext, extractAutoSkill, writeAutoSkill, incrementAutoSkillReuse, buildRunSummaryThought, buildCostAnomalyThought, loadProjectContext, buildPlanBootContext, computeGateSuggestionKey, getGateSuggestionCounter, captureMemory, autoDrainOpenBrainQueue } from "../memory.mjs";
@@ -48,7 +48,7 @@ import { cleanupStaleWorktrees } from "./worktree-janitor.mjs";
 import { classifyUnrunnableGate, loadGatePreflightMode, preflightGates } from "./gate-preflight.mjs";
 import { devcontainerHasTool, ensureDevcontainerUp, loadGateRunnerMode } from "./devcontainer-gates.mjs";
 import { clampMaxVariants } from "../worktree-manager.mjs";
-import { autoTierForSlice, loadAutoTierConfig } from "./auto-tier.mjs";
+import { autoTierForSlice, explainRouting, loadAutoTierConfig } from "./auto-tier.mjs";
 import { isRetiredModel, isUnavailableToUser, retirementDate, useLiveCopilotModels } from "../copilot-models.mjs";
 import { availableEscalationChain, discoverCopilotModels } from "./copilot-live-models.mjs";
 import { rewritePlanStatusOnSuccess as _rewritePlanStatusOnSuccess } from "./run-plan/plan-status-update.mjs";
@@ -471,7 +471,7 @@ function _handlePassedSliceResult(result, slice, ctx) {
 }
 
 async function _runPlanSliceCallback(slice, ctx) {
-  const { cwd, artifactCwd, dryRunWorker, effectiveModel, modelRouting, mode, runDir, maxRetries,
+  const { cwd, artifactCwd, dryRunWorker, effectiveModel, modelRouting, modelSource, mode, runDir, maxRetries,
     memoryEnabled, projectName, planPath, quorumConfig, escalationChain, eventBus,
     worker, _dispatchSlice, _pollPullRequest, planMeta, planContext, forbiddenPaths,
     permissionUnknownKinds, scopePolicy } = ctx;
@@ -491,10 +491,27 @@ async function _runPlanSliceCallback(slice, ctx) {
   // the operator's cwd. Synthesizes a passing slice result with the
   // same shape executeSlice would have returned.
   if (dryRunWorker) {
-    return _buildDryRunSliceResult(slice);
+    const modelDecision = resolveModelDecision(effectiveModel, modelRouting, slice, modelSource);
+    const selection = _executeSliceRouteAgent({ resolvedModel: modelDecision, cwd, slice, eventBus });
+    const result = _buildDryRunSliceResult(slice);
+    _recordRoutingDecision({
+      sliceResult: result,
+      slice,
+      selection,
+      currentModel: selection.finalModel,
+      workerResult: null,
+      attempt: 0,
+      escalationChain,
+      eventBus,
+    });
+    writeFileSync(
+      resolve(runDir, `slice-${slice.number}.json`),
+      JSON.stringify(result, null, 2),
+    );
+    return result;
   }
   const result = await executeSlice(slice, {
-    cwd, artifactCwd, model: effectiveModel, modelRouting, mode, runDir, maxRetries,
+    cwd, artifactCwd, model: effectiveModel, modelRouting, modelSource, mode, runDir, maxRetries,
     memoryEnabled, projectName, planName: basename(planPath, ".md"),
     quorumConfig, escalationChain, eventBus,
     worker, _dispatchSlice, _pollPullRequest, planContext,
@@ -1565,7 +1582,7 @@ export async function runPlan(planPath, options = {}) {
   const results = await _executeSlicesWithTempering({
     plan, executionNodes, executionOrder, noTempering, scheduler, abortSignal, resumeFrom, hub, gateCheckConfig,
     sliceCtx: {
-      cwd, dryRunWorker, effectiveModel, modelRouting, mode, runDir, maxRetries,
+      cwd, dryRunWorker, effectiveModel, modelRouting, modelSource, mode, runDir, maxRetries,
       memoryEnabled, projectName, planPath, quorumConfig, escalationChain, eventBus,
       worker, _dispatchSlice, _pollPullRequest, planMeta: plan.meta,
       planContext: buildPlanContext({ plan, planPath, cwd }),
@@ -1833,14 +1850,29 @@ function triggerCiWorkflow(ciConfig, eventBus) {
  * Priority: CLI override > slice-type routing > default routing > null (auto)
  */
 export function resolveModel(cliModel, modelRouting, slice) {
-  if (cliModel && cliModel !== "auto") return cliModel;
-  // Match slice type to routing keys (e.g. modelRouting.test, modelRouting.review, etc.)
+  return resolveModelDecision(cliModel, modelRouting, slice).model;
+}
+
+function modelSourceForRouting(modelSource) {
+  if (modelSource === "options") return "override";
+  if (modelSource === "frontmatter") return "plan-tag";
+  return "default";
+}
+
+export function resolveModelDecision(cliModel, modelRouting, slice, modelSource = "default") {
+  if (cliModel && cliModel !== "auto") {
+    return { model: cliModel, source: modelSourceForRouting(modelSource) };
+  }
   if (slice) {
     const sliceType = inferSliceType(slice);
-    if (modelRouting[sliceType] && modelRouting[sliceType] !== "auto") return modelRouting[sliceType];
+    if (modelRouting[sliceType] && modelRouting[sliceType] !== "auto") {
+      return { model: modelRouting[sliceType], source: "default" };
+    }
   }
-  if (modelRouting.default && modelRouting.default !== "auto") return modelRouting.default;
-  return null; // Let CLI worker pick default
+  if (modelRouting.default && modelRouting.default !== "auto") {
+    return { model: modelRouting.default, source: "default" };
+  }
+  return { model: null, source: "autoTier" };
 }
 
 // ─── Cost History (Phase 2) ───────────────────────────────────────────
@@ -1938,12 +1970,16 @@ function _executeSliceCaptureTeardownBaseline({ cwd, slice }) {
 }
 
 function _executeSliceRouteAgent({ resolvedModel, cwd, slice, eventBus }) {
-  let finalModel = resolvedModel;
+  let finalModel = resolvedModel.model;
+  let source = resolvedModel.source;
+  let recommendation = null;
   if (!finalModel && cwd) {
     const sliceType = inferSliceType(slice);
     const rec = recommendModel(cwd, sliceType);
     if (rec) {
       finalModel = rec.model;
+      source = "default";
+      recommendation = rec;
       if (eventBus) {
         eventBus.emit("slice-model-routed", {
           sliceId: slice.number,
@@ -1956,7 +1992,137 @@ function _executeSliceRouteAgent({ resolvedModel, cwd, slice, eventBus }) {
       }
     }
   }
-  return finalModel;
+  return {
+    finalModel,
+    source,
+    recommendation,
+    autoTierConfig: loadAutoTierConfig(cwd),
+  };
+}
+
+function _resolveSliceRoutingSelection({ model, modelRouting, modelSource, slice, cwd, eventBus }) {
+  const modelDecision = resolveModelDecision(model, modelRouting, slice, modelSource);
+  return _executeSliceRouteAgent({
+    resolvedModel: modelDecision,
+    cwd,
+    slice,
+    eventBus,
+  });
+}
+
+function _routingCandidateList({ selection, currentModel, workerResult, escalationChain }) {
+  const candidates = [];
+  if (selection.recommendation) candidates.push({
+    model: selection.recommendation.model,
+    score: selection.recommendation.success_rate,
+    samples: selection.recommendation.total_slices,
+  });
+  for (const model of escalationChain) candidates.push(model);
+  if (selection.finalModel) candidates.push(selection.finalModel);
+  if (currentModel) candidates.push(currentModel);
+  if (workerResult?.model && workerResult.model !== "dry-run") candidates.push(workerResult.model);
+  return candidates;
+}
+
+function _routingResultSource({ selection, currentModel }) {
+  return currentModel !== selection.finalModel ? "escalation" : selection.source;
+}
+
+function _routingChosenModel({ source, currentModel, workerResult }) {
+  if (source === "autoTier" && workerResult?.model && workerResult.model !== "dry-run") {
+    return workerResult.model;
+  }
+  return currentModel || workerResult?.model || "auto";
+}
+
+function _routingAutoTier({ selection, slice }) {
+  if (selection.finalModel) return null;
+  return autoTierForSlice({
+    complexityScore: slice.complexityScore,
+    config: selection.autoTierConfig || "complexity",
+  });
+}
+
+function _recordRoutingDecision({
+  sliceResult,
+  slice,
+  selection,
+  currentModel,
+  workerResult,
+  attempt,
+  escalationChain,
+  eventBus,
+}) {
+  const source = _routingResultSource({ selection, currentModel });
+  const chosenModel = _routingChosenModel({ source, currentModel, workerResult });
+  const autoTier = _routingAutoTier({ selection, slice });
+  const recommendationHistory = selection.recommendation
+    ? { [selection.recommendation.model]: selection.recommendation }
+    : {};
+  const routing = explainRouting({
+    sliceComplexity: slice.complexityScore,
+    requested: selection.finalModel,
+    candidates: _routingCandidateList({
+      selection, currentModel, workerResult, escalationChain,
+    }),
+    history: recommendationHistory,
+    overrides: {
+      source,
+      initialModel: selection.finalModel,
+      finalModel: chosenModel,
+      attempt,
+      autoTier,
+    },
+  });
+  sliceResult.routing = routing;
+  eventBus?.emit(ROUTING_DECISION_EVENT, {
+    sliceNumber: String(slice.number),
+    ...routing,
+  });
+  return routing;
+}
+
+function _resolveSliceEarlyResult({
+  loopResult,
+  teardownBaseline,
+  teardownGuardConfig,
+  cwd,
+  slice,
+  planName,
+  eventBus,
+  finalizeSliceResult,
+  selection,
+  escalationChain,
+}) {
+  const { workerResult, attempt, currentModel } = loopResult;
+  if (loopResult.earlyReturn) {
+    _recordRoutingDecision({
+      sliceResult: loopResult.earlyReturn,
+      slice,
+      selection,
+      currentModel,
+      workerResult: null,
+      attempt,
+      escalationChain,
+      eventBus,
+    });
+    return loopResult.earlyReturn;
+  }
+  const teardownEarly = _executeSlicePostTeardownVerify({
+    teardownBaseline, teardownGuardConfig, cwd, slice, planName, eventBus, finalizeSliceResult,
+  });
+  if (!teardownEarly) return null;
+  _recordRoutingDecision({
+    sliceResult: teardownEarly,
+    slice,
+    selection,
+    currentModel,
+    workerResult,
+    attempt,
+    escalationChain,
+    eventBus,
+  });
+  return teardownEarly;
 }
 
 async function _executeSliceSetupQuorum({ slice, cwd, mode, quorumConfig, memoryEnabled, projectName, runDir, planContext }) {
@@ -2632,6 +2798,48 @@ function _executeSliceRecordQuorumHistory({ sliceResult, slice, quorumConfig, us
   } catch { /* non-fatal */ }
 }
 
+function _persistExecutedSliceResult({
+  sliceResult,
+  slice,
+  cwd,
+  artifactCwd,
+  runDir,
+  sliceStartHead,
+  eventBus,
+  scopePolicy,
+  forbiddenPaths,
+  workerResult,
+  planName,
+  quorumConfig,
+  useQuorum,
+  complexityScore,
+  injectedAutoSkills,
+}) {
+  _executeSliceFilesModifiedCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
+  _executeSliceDeletionInversionCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
+  _executeSliceScopeEnforcement({
+    sliceResult,
+    slice,
+    cwd,
+    sliceStartHead,
+    eventBus,
+    scopePolicy,
+    forbiddenPaths,
+  });
+  failNoOpSlice({ sliceResult, slice, cwd, sliceStartHead });
+  failIgnoredScopeSlice({ sliceResult, slice, cwd });
+  const costRecord = _executeSliceStampCost(sliceResult);
+  writeFileSync(
+    resolve(runDir, `slice-${slice.number}.json`),
+    JSON.stringify(sliceResult, null, 2),
+  );
+  _executeSlicePersistTrajectory({ sliceResult, workerResult, planName, slice, cwd: artifactCwd, eventBus });
+  _executeSliceSelfRepairAdvisory({ sliceResult, workerResult, cwd: artifactCwd, slice, eventBus });
+  _executeSliceAutoSkillBookkeeping({ sliceResult, injectedAutoSkills, slice, planName, cwd, artifactCwd, eventBus });
+  _executeSliceRecordModelPerf({ sliceResult, cwd: artifactCwd, planName, slice, costRecord });
+  _executeSliceRecordQuorumHistory({ sliceResult, slice, quorumConfig, useQuorum, complexityScore, cwd: artifactCwd });
+}
+
 async function _executeSliceDispatchWorkerForAttempt({
   mode, worker, slice, cwd, _dispatchSlice, _pollPullRequest, sliceInstructions,
   currentModel, networkAllowed, networkEnforce, toolsDeny, forbiddenPaths,
@@ -2864,12 +3072,16 @@ async function _executeSliceAttemptLoop(ctx) {
       workerSessions.record(workerResult);
       if (dispatched.copilotDispatchData) copilotDispatchData = dispatched.copilotDispatchData;
     } catch (err) {
-      return { earlyReturn: finalizeSliceResult({
-        status: "failed",
-        duration: Date.now() - startTime,
-        error: err.message,
-        attempts: attempt + 1,
-      }) };
+      return {
+        earlyReturn: finalizeSliceResult({
+          status: "failed",
+          duration: Date.now() - startTime,
+          error: err.message,
+          attempts: attempt + 1,
+        }),
+        currentModel,
+        attempt,
+      };
     }
 
     const logFile = _executeSliceWriteLog({ runDir, slice, attempt, workerResult, startTime });
@@ -2928,7 +3140,7 @@ async function _executeSliceAttemptLoop(ctx) {
 }
 
 async function executeSlice(slice, options) {
-  const { cwd, artifactCwd = cwd, model, modelRouting = {}, mode, runDir, maxRetries = 1,
+  const { cwd, artifactCwd = cwd, model, modelRouting = {}, modelSource = "default", mode, runDir, maxRetries = 1,
     memoryEnabled = false, projectName = "", planName = "",
     quorumConfig = null,
     escalationChain = [...DEFAULT_ESCALATION_CHAIN],
@@ -2945,7 +3157,6 @@ async function executeSlice(slice, options) {
     planContext,
   } = options;
   const startTime = Date.now();
-  const resolvedModel = resolveModel(model, modelRouting, slice);
 
   const { sliceStartHead, snapshotStash } = _executeSliceCaptureBaseline({ cwd, slice });
   const finalizeSliceResult = (result) => attachSliceSnapshotRestore({
@@ -2957,7 +3168,8 @@ async function executeSlice(slice, options) {
   });
 
   const { teardownBaseline, teardownGuardConfig } = _executeSliceCaptureTeardownBaseline({ cwd, slice });
-  const finalModel = _executeSliceRouteAgent({ resolvedModel, cwd, slice, eventBus });
+  const selection = _resolveSliceRoutingSelection({ model, modelRouting, modelSource, slice, cwd, eventBus });
+  const finalModel = selection.finalModel;
 
   const { quorumResult, useQuorum, complexityScore } = await _executeSliceSetupQuorum({
     slice, cwd, mode, quorumConfig, memoryEnabled, projectName, runDir, planContext,
@@ -2981,13 +3193,20 @@ async function executeSlice(slice, options) {
     startTime, sliceStartHead, finalizeSliceResult, finalModel, planContext,
     toolsDeny, forbiddenPaths, unknownKinds,
   });
-  if (loopResult.earlyReturn) return loopResult.earlyReturn;
-  const { workerResult, gateResult, attempt, currentModel, copilotDispatchData } = loopResult;
-
-  const teardownEarly = _executeSlicePostTeardownVerify({
-    teardownBaseline, teardownGuardConfig, cwd, slice, planName, eventBus, finalizeSliceResult,
+  const earlyResult = _resolveSliceEarlyResult({
+    loopResult,
+    teardownBaseline,
+    teardownGuardConfig,
+    cwd,
+    slice,
+    planName,
+    eventBus,
+    finalizeSliceResult,
+    selection,
+    escalationChain,
   });
-  if (teardownEarly) return teardownEarly;
+  if (earlyResult) return earlyResult;
+  const { workerResult, gateResult, attempt, currentModel, copilotDispatchData } = loopResult;
 
   const duration = Date.now() - startTime;
   const { status, statusReason, silentFailure, killedBySignal } = _executeSliceDetermineStatus({
@@ -2999,32 +3218,34 @@ async function executeSlice(slice, options) {
     silentFailure, killedBySignal, attempt, currentModel, finalModel,
     useQuorum, quorumResult, complexityScore, copilotDispatchData,
   });
+  _recordRoutingDecision({
+    sliceResult,
+    slice,
+    selection,
+    currentModel,
+    workerResult,
+    attempt,
+    escalationChain,
+    eventBus,
+  });
 
-  _executeSliceFilesModifiedCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
-  _executeSliceDeletionInversionCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
-  _executeSliceScopeEnforcement({
+  _persistExecutedSliceResult({
     sliceResult,
     slice,
     cwd,
+    artifactCwd,
+    runDir,
     sliceStartHead,
     eventBus,
     scopePolicy,
     forbiddenPaths,
+    workerResult,
+    planName,
+    quorumConfig,
+    useQuorum,
+    complexityScore,
+    injectedAutoSkills,
   });
-  failNoOpSlice({ sliceResult, slice, cwd, sliceStartHead });
-  failIgnoredScopeSlice({ sliceResult, slice, cwd });
-  const costRecord = _executeSliceStampCost(sliceResult);
-
-  writeFileSync(
-    resolve(runDir, `slice-${slice.number}.json`),
-    JSON.stringify(sliceResult, null, 2),
-  );
-
-  _executeSlicePersistTrajectory({ sliceResult, workerResult, planName, slice, cwd: artifactCwd, eventBus });
-  _executeSliceSelfRepairAdvisory({ sliceResult, workerResult, cwd: artifactCwd, slice, eventBus });
-  _executeSliceAutoSkillBookkeeping({ sliceResult, injectedAutoSkills, slice, planName, cwd, artifactCwd, eventBus });
-  _executeSliceRecordModelPerf({ sliceResult, cwd: artifactCwd, planName, slice, costRecord });
-  _executeSliceRecordQuorumHistory({ sliceResult, slice, quorumConfig, useQuorum, complexityScore, cwd: artifactCwd });
 
   return finalizeSliceResult(sliceResult);
 }

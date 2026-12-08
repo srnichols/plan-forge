@@ -184,6 +184,28 @@ async function _callToolHandler_002_forge_abort(request, args) {
 
 }
 
+function projectPlanStatusRouting(summaryText) {
+  try {
+    const summary = JSON.parse(summaryText);
+    if (!Array.isArray(summary.sliceResults)) return summaryText;
+    summary.sliceResults = summary.sliceResults.map((sliceResult) => {
+      if (!sliceResult?.routing) return sliceResult;
+      const { source, chosen } = sliceResult.routing;
+      if (typeof source !== "string" || typeof chosen !== "string") {
+        const { routing: _routing, ...withoutRouting } = sliceResult;
+        return withoutRouting;
+      }
+      return {
+        ...sliceResult,
+        routing: { source, chosen },
+      };
+    });
+    return JSON.stringify(summary, null, 2);
+  } catch {
+    return summaryText;
+  }
+}
+
 async function _callToolHandler_003_forge_plan_status(request, args) {
   const { name } = request.params;
   if (!(name === "forge_plan_status")) return _CALL_TOOL_NO_MATCH;
@@ -218,7 +240,7 @@ async function _callToolHandler_003_forge_plan_status(request, args) {
       const summaryPath = resolve(runsDir, targetDir, "summary.json");
       if (existsSync(summaryPath)) {
         const summary = readFileSync(summaryPath, "utf-8");
-        return { content: [{ type: "text", text: summary }] };
+        return { content: [{ type: "text", text: projectPlanStatusRouting(summary) }] };
       }
 
       // No summary yet — check run.json for in-progress

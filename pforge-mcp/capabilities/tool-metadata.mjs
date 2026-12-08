@@ -199,7 +199,19 @@ export const TOOL_METADATA = {
     errors: {
       NO_RUNS: { message: "No runs found", recovery: "Run forge_run_plan first" },
     },
-    example: { input: {}, output: { status: "completed", passed: 4, failed: 0 } },
+    example: {
+      input: {},
+      output: {
+        status: "completed",
+        passed: 4,
+        failed: 0,
+        sliceResults: [{
+          number: "1",
+          status: "passed",
+          routing: { source: "default", chosen: "gpt-default" },
+        }],
+      },
+    },
   },
   forge_cost_report: {
     intent: ["read", "cost", "billing"],

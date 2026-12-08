@@ -107,6 +107,21 @@ content, URLs with paths or queries, command text, request bodies, or secrets.
 }
 ```
 
+### `scope-violation`
+Emitted when `scope.enforce: warn|strict` observes a changed path outside the
+slice's declared scope plus `scope.allowExtra`, and for every forbidden-path hit.
+`off` retains the legacy `slice-scope-escape` event when the entire diff is
+outside scope.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sliceNumber` | string | Slice identifier. |
+| `sliceTitle` | string | Bounded slice title. |
+| `mode` | string | `off`, `warn`, or `strict`. |
+| `outOfScope` | array | Up to 50 normalized changed paths. |
+| `forbiddenHits` | array | Up to 50 forbidden paths that changed. |
+| `reason` | string | `scope-violation`, `scope-escape`, or `forbidden-path`. |
+
 ### `connected`
 Sent to client on connection. Includes event history replay.
 

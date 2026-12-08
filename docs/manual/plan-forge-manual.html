@@ -672,7 +672,7 @@
               </tr>
               <tr>
                 <td><strong>3. Scope contract</strong></td>
-                <td>The plan lists exactly which files are in-scope, out-of-scope, and forbidden. The orchestrator blocks edits outside scope.</td>
+                <td>The plan lists exactly which files are in-scope, out-of-scope, and forbidden. <code>scope.enforce: warn</code> records mixed drift without changing legacy pass/fail; <code>strict</code> fails it, while no mode auto-reverts files.</td>
                 <td>The model spends its tokens on the work, not on speculative side-quests. Quorum mode adds about <strong>&dollar;0.22 of overhead</strong> on a representative C# invoicing slice and produces <strong>+20&percnt; tests</strong> with reusable helpers (see <a href="advanced-execution.html#quorum-quality-examples">the A/B run in Chapter 7</a>).</td>
               </tr>
               <tr>

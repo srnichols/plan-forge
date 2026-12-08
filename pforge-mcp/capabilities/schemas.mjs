@@ -423,6 +423,24 @@ export const CONFIG_SCHEMA = {
         },
       },
     },
+    scope: {
+      type: "object",
+      description: "Slice scope enforcement. Forbidden-path hits fail in every mode.",
+      properties: {
+        enforce: {
+          type: "string",
+          enum: ["off", "warn", "strict"],
+          default: "warn",
+          description: "off: preserve the legacy all-outside-scope check; warn: preserve pass/fail and record mixed violations; strict: fail every path outside scope plus allowExtra.",
+        },
+        allowExtra: {
+          type: "array",
+          items: { type: "string" },
+          default: ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"],
+          description: "Repo-relative globs accepted in addition to each slice's [scope:] list. They are not a replacement for declared feature scope.",
+        },
+      },
+    },
     quorum: {
       type: "object",
       description: "Multi-model consensus configuration (v2.5; models refreshed 2026-09-30)",

@@ -191,6 +191,7 @@ export const SYSTEM_REFERENCE = {
     "Gate": "Short for Validation Gate",
     "Scope Contract": "Section of a plan defining what files are In Scope, Out of Scope, and Forbidden. Prevents scope creep",
     "Forbidden Actions": "Files or operations the AI must not touch during execution. Enforced by lifecycle hooks and scope checks",
+    "Scope Enforcement": "scope.enforce off preserves legacy all-outside failure; warn records mixed drift without changing pass/fail; strict fails every path outside [scope:] plus scope.allowExtra",
     "Stop Condition": "A condition that halts execution — e.g., 'If migration fails, STOP'",
 
     // Pipeline

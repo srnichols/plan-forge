@@ -6,7 +6,7 @@ import { resolve, basename, dirname, join, relative, extname, isAbsolute } from 
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { QUORUM_MODES, WATCHER_MODES } from "../enums.mjs";
+import { QUORUM_MODES, SCOPE_VIOLATION_EVENT, WATCHER_MODES } from "../enums.mjs";
 import { createTraceContext, createTelemetryHandler, writeManifest, appendRunIndex, addLogSummary } from "../telemetry.mjs";
 import { recordActivity } from "../team-activity.mjs";
 import { isOpenBrainConfigured, buildMemorySearchBlock, buildMemoryCaptureBlock, buildReflexionBlock, buildTrajectorySuffix, extractTrajectory, writeTrajectory, retrieveAutoSkills, buildAutoSkillContext, extractAutoSkill, writeAutoSkill, incrementAutoSkillReuse, buildRunSummaryThought, buildCostAnomalyThought, loadProjectContext, buildPlanBootContext, computeGateSuggestionKey, getGateSuggestionCounter, captureMemory, autoDrainOpenBrainQueue } from "../memory.mjs";
@@ -34,7 +34,7 @@ import { resetCliWorkersCache, setGhCopilotProbe, isDirectApiOnlyModel, isCopilo
 import { resolveGateTimeoutMs, __resetBashPathCache, resolveBashPath, detectSelfRepairMissed, buildRetryPrompt, coalesceGateLines, editDistance, isPlaceholderToken, suggestAllowedCommand, looksLikeProse, runGate, SequentialScheduler, ParallelScheduler, CompetitiveScheduler, selectWinner, detectScopeConflicts } from "./schedulers.mjs";
 import { ensureForgeDir, pruneForgeRuns, recordModelPerformance, readForgeJson, appendForgeJsonl, readForgeJsonl, auditOrphanForgeFiles, loadModelPerformance, aggregateModelStats, getCostReport, getHealthTrend, emitToolTelemetry, loadGateCheckConfig, registerGateCheckResponder } from "./forge-io.mjs";
 import { extractPlanReleaseVersion, detectVersionCollision, parseValidationGates, lintGateCommands, validateGatePortability, isGateCommandAllowed, regressionGuard } from "./gate-helpers.mjs";
-import { isDestructiveSliceTitle, isWorktreeExemptPath, loadTeardownGuardConfig, verifyBranchSafety, captureAbsorbedCommits, snapshotPreSliceState, pushSliceSnapshot, popSliceSnapshot, attachSliceSnapshotRestore, cleanupStaleSnapshots, extractFilesModifiedExhaustive, verifyFilesModified, verifyDeletionSlice, verifySliceScope, autoCommitSliceIfDirty, stageOrphansOnSliceFailure } from "./git-safety.mjs";
+import { isDestructiveSliceTitle, isWorktreeExemptPath, loadTeardownGuardConfig, verifyBranchSafety, captureAbsorbedCommits, snapshotPreSliceState, pushSliceSnapshot, popSliceSnapshot, attachSliceSnapshotRestore, cleanupStaleSnapshots, extractFilesModifiedExhaustive, verifyFilesModified, verifyDeletionSlice, verifyScopeEnforcement, autoCommitSliceIfDirty, stageOrphansOnSliceFailure } from "./git-safety.mjs";
 import { registerCorrelationThreadResponder, isDeployTrigger, runPreDeployHook, parseGitPorcelain, parseShortstat, resetPostSliceHookFired, runPostSliceHook, resetPostSliceTemperingFired, runPostSliceTemperingHook, runPreAgentHandoffHook, loadOpenClawConfig, postOpenClawSnapshot, runPostRunAuditorHook } from "./hooks.mjs";
 import { findLatestRun, parseEventLine, parseEventsLog, readSliceArtifacts, normalizeRunState, readCrucibleState, readReviewQueueState, buildWatchSnapshot, readHomeSnapshot, detectWatchAnomalies, recommendFromAnomalies, ensureReviewQueueDirs, ensureNotificationsDirs, ensureNotificationsConfig, generateReviewItemId, readReviewItem, listReviewItems, addReviewItem, resolveReviewItem, maybeAddStallReview, maybeAddTemperingReview, maybeAddBugReview, maybeAddVisualBaselineReview, maybeAddFixPlanReview, appendWatchHistory, runWatch, runWatchLive, scoreSliceComplexity } from "./review-watcher.mjs";
 import { autoTuneEscalationChain, inferSliceType, recommendModel } from "./model-scoring.mjs";
@@ -474,7 +474,7 @@ async function _runPlanSliceCallback(slice, ctx) {
   const { cwd, artifactCwd, dryRunWorker, effectiveModel, modelRouting, mode, runDir, maxRetries,
     memoryEnabled, projectName, planPath, quorumConfig, escalationChain, eventBus,
     worker, _dispatchSlice, _pollPullRequest, planMeta, planContext, forbiddenPaths,
-    permissionUnknownKinds } = ctx;
+    permissionUnknownKinds, scopePolicy } = ctx;
   // Bug #123: capture HEAD before the slice so we can deterministically
   // detect commits made by the worker itself (gh-copilot, claude CLI).
   let startSha = null;
@@ -503,6 +503,7 @@ async function _runPlanSliceCallback(slice, ctx) {
     toolsDeny: planMeta?.toolsDeny ?? null,
     forbiddenPaths,
     unknownKinds: permissionUnknownKinds,
+    scopePolicy,
   });
   if (result.status === "passed") {
     _handlePassedSliceResult(result, slice, { cwd, mode, eventBus, startSha, preSliceState, runDir });
@@ -1540,6 +1541,7 @@ export async function runPlan(planPath, options = {}) {
   const maxRetries = loadMaxRetries(cwd);
   const escalationChain = _loadAvailableEscalationChain(cwd, eventBus);
   const permissionUnknownKinds = loadPermissionUnknownKinds(cwd);
+  const scopePolicy = loadScopeConfig(cwd);
 
   // Phase CRUCIBLE-02 Slice 02.1 — pre-compute complexity for every slice
   _precomputeSliceComplexity(plan, cwd);
@@ -1564,6 +1566,7 @@ export async function runPlan(planPath, options = {}) {
       planContext: buildPlanContext({ plan, planPath, cwd }),
       forbiddenPaths,
       permissionUnknownKinds,
+      scopePolicy,
     },
   });
 
@@ -1623,6 +1626,28 @@ export function loadPermissionUnknownKinds(cwd) {
     return config?.permissions?.unknownKinds === "approve" ? "approve" : "reject";
   } catch {
     return "reject";
+  }
+}
+
+const DEFAULT_SCOPE_ALLOW_EXTRA = Object.freeze([
+  "**/package-lock.json",
+  "**/pnpm-lock.yaml",
+  "**/yarn.lock",
+]);
+
+export function loadScopeConfig(cwd) {
+  const configPath = resolve(cwd, ".forge.json");
+  try {
+    const config = JSON.parse(readFileSync(configPath, "utf-8"));
+    const enforce = ["off", "warn", "strict"].includes(config?.scope?.enforce)
+      ? config.scope.enforce
+      : "warn";
+    const configured = Array.isArray(config?.scope?.allowExtra)
+      ? config.scope.allowExtra.filter((entry) => typeof entry === "string" && entry.trim())
+      : [...DEFAULT_SCOPE_ALLOW_EXTRA];
+    return { enforce, allowExtra: configured };
+  } catch {
+    return { enforce: "warn", allowExtra: [...DEFAULT_SCOPE_ALLOW_EXTRA] };
   }
 }
 
@@ -2411,31 +2436,89 @@ function _executeSliceDeletionInversionCheck({ sliceResult, slice, cwd, sliceSta
   } catch { /* non-fatal */ }
 }
 
-/**
- * Issue #230 — fail a slice whose entire commit landed outside its declared
- * file scope. The Phase-93 false-green run committed only out-of-scope
- * `.github/instructions/*.md` docs while every promised in-scope feature file
- * was missing, yet 14/14 slices reported PASSED. When a slice declares a
- * non-empty scope and NONE of the changed paths match it, the worker did not
- * build what it was told to. Marking the slice failed lets the retry/rollback
- * machinery recover instead of pushing a doc-only no-op as a feature build.
- */
-function _executeSliceScopeEscapeCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus }) {
+const MAX_REPORTED_SCOPE_PATHS = 50;
+const MAX_SCOPE_REASON_PATHS = 10;
+
+function _scopeReason(check, slice) {
+  const paths = check.reportViolations.slice(0, MAX_SCOPE_REASON_PATHS).join(", ");
+  if (check.reason === "forbidden-path") {
+    return `forbidden-path: slice "${slice.title}" changed forbidden path(s) (${check.forbiddenHits.slice(0, MAX_SCOPE_REASON_PATHS).join(", ")})`;
+  }
+  if (check.reason === "scope-escape") {
+    const legacyPaths = check.legacyOutOfScope.slice(0, MAX_SCOPE_REASON_PATHS).join(", ");
+    return `scope-escape: slice "${slice.title}" changed only out-of-scope files (${legacyPaths}); none match declared scope (${slice.scope.join(", ")})`;
+  }
+  return `scope-violation: slice "${slice.title}" changed path(s) outside scope and scope.allowExtra (${paths})`;
+}
+
+function _recordScopePolicyFields(sliceResult, check) {
+  if (check.mode !== "off" && check.reportViolations.length > 0) {
+    sliceResult.scopeViolations = check.reportViolations.slice(0, MAX_REPORTED_SCOPE_PATHS);
+  }
+  if (check.forbiddenHits.length > 0) {
+    sliceResult.scopeForbiddenHits = check.forbiddenHits.slice(0, MAX_REPORTED_SCOPE_PATHS);
+  }
+}
+
+function _emitScopePolicyEvent({ eventBus, slice, check }) {
+  const shouldEmit = (
+    (check.mode !== "off" && check.reportViolations.length > 0)
+    || check.forbiddenHits.length > 0
+  );
+  if (!shouldEmit) return;
+  eventBus?.emit(SCOPE_VIOLATION_EVENT, {
+    sliceNumber: slice.number,
+    sliceTitle: slice.title,
+    mode: check.mode,
+    outOfScope: check.reportViolations.slice(0, MAX_REPORTED_SCOPE_PATHS),
+    forbiddenHits: check.forbiddenHits.slice(0, MAX_REPORTED_SCOPE_PATHS),
+    reason: check.reason,
+  });
+}
+
+function _failScopePolicy(sliceResult, slice, check, eventBus) {
+  sliceResult.status = "failed";
+  sliceResult.statusReason = _scopeReason(check, slice);
+  if (check.reason !== "scope-escape") return;
+  sliceResult.scopeEscape = {
+    offending: check.legacyOutOfScope,
+    scope: slice.scope,
+  };
+  eventBus?.emit("slice-scope-escape", {
+    sliceNumber: slice.number,
+    sliceTitle: slice.title,
+    offending: check.legacyOutOfScope,
+    scope: slice.scope,
+  });
+}
+
+function _executeSliceScopeEnforcement({
+  sliceResult,
+  slice,
+  cwd,
+  sliceStartHead,
+  eventBus,
+  scopePolicy,
+  forbiddenPaths,
+}) {
   if (sliceResult.status !== "passed") return;
   try {
-    const check = verifySliceScope({ slice, cwd, startSha: sliceStartHead });
-    if (!check.applicable || !check.escaped) return;
-    const paths = check.offending.slice(0, 10).join(", ");
-    sliceResult.status = "failed";
-    sliceResult.statusReason = `scope-escape: slice "${slice.title}" committed only out-of-scope files (${paths}); none match declared scope (${check.scope.join(", ")})`;
-    sliceResult.scopeEscape = { offending: check.offending, scope: check.scope };
-    eventBus?.emit("slice-scope-escape", {
-      sliceNumber: slice.number,
-      sliceTitle: slice.title,
-      offending: check.offending,
-      scope: check.scope,
+    const check = verifyScopeEnforcement({
+      slice,
+      cwd,
+      startSha: sliceStartHead,
+      allowExtra: scopePolicy.allowExtra,
+      forbidden: forbiddenPaths,
+      mode: scopePolicy.enforce,
     });
-  } catch { /* non-fatal */ }
+    if (!check.applicable) return;
+    _recordScopePolicyFields(sliceResult, check);
+    _emitScopePolicyEvent({ eventBus, slice, check });
+    if (!check.shouldFail) return;
+    _failScopePolicy(sliceResult, slice, check, eventBus);
+  } catch {
+    // Scope verification is advisory when git cannot produce evidence.
+  }
 }
 
 function _executeSliceStampCost(sliceResult) {
@@ -2768,6 +2851,7 @@ async function executeSlice(slice, options) {
     toolsDeny = null,
     forbiddenPaths,
     unknownKinds,
+    scopePolicy,
     planContext,
   } = options;
   const startTime = Date.now();
@@ -2828,7 +2912,15 @@ async function executeSlice(slice, options) {
 
   _executeSliceFilesModifiedCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
   _executeSliceDeletionInversionCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
-  _executeSliceScopeEscapeCheck({ sliceResult, slice, cwd, sliceStartHead, eventBus });
+  _executeSliceScopeEnforcement({
+    sliceResult,
+    slice,
+    cwd,
+    sliceStartHead,
+    eventBus,
+    scopePolicy,
+    forbiddenPaths,
+  });
   failNoOpSlice({ sliceResult, slice, cwd, sliceStartHead });
   failIgnoredScopeSlice({ sliceResult, slice, cwd });
   const costRecord = _executeSliceStampCost(sliceResult);
@@ -2931,6 +3023,14 @@ function runAutoAnalyze(cwd, planPath) {
   }
 }
 
+function appendScopeViolationSummary(parts, results) {
+  const count = results.reduce(
+    (total, result) => total + (Array.isArray(result.scopeViolations) ? result.scopeViolations.length : 0),
+    0,
+  );
+  if (count > 0) parts.push(`Scope violations: ${count}`);
+}
+
 function buildSummary(plan, results, runMeta, extras = {}) {
   const passed = results.filter((r) => r.status === "passed").length;
   const failed = results.filter((r) => r.status === "failed" || r.status === "error").length;
@@ -2980,6 +3080,7 @@ function buildSummary(plan, results, runMeta, extras = {}) {
   if (extras.analyzeResult?.ran && extras.analyzeResult.score !== null) {
     parts.push(`Score: ${extras.analyzeResult.score}/100`);
   }
+  appendScopeViolationSummary(parts, results);
   // Meta-bug #369: what is waiting for a person, and where to continue.
   const manualHolds = summarizeManualHolds(plan, results);
   if (manualHolds.length > 0) {

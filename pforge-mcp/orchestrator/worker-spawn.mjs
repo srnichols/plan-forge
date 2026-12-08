@@ -2567,11 +2567,12 @@ export function detectHelpTextOutput(stdout, stderr, workerName) {
   if (hits < 2) return false;
   // And the output should be short (real work produces lots of tokens)
   const meaningfulLen = combined.replace(/\s+/g, " ").trim().length;
-  return meaningfulLen < 4000;
+  return meaningfulLen < MAX_HELP_TEXT_LENGTH;
 }
 
 /** Below this many bytes of stdout, a worker did not do meaningful work. */
 const MIN_WORKER_STDOUT = 50;
+const MAX_HELP_TEXT_LENGTH = 4_000;
 
 /**
  * Issue #77: detect silent worker failures.

@@ -37,7 +37,12 @@ export const MEMORY_ORIGINS = freezeArray(["trusted", "untrusted"]);
 export const MEMORY_VISIBILITY = freezeArray(["normal", "restricted"]);
 export const FORGE_MASTER_INSIGHT_EVENT = "forge-master-insight";
 export const PERMISSION_DECISION_EVENT = "permission-decision";
-export const HUB_EVENT_TYPES = freezeArray([FORGE_MASTER_INSIGHT_EVENT, PERMISSION_DECISION_EVENT]);
+export const SCOPE_VIOLATION_EVENT = "scope-violation";
+export const HUB_EVENT_TYPES = freezeArray([
+  FORGE_MASTER_INSIGHT_EVENT,
+  PERMISSION_DECISION_EVENT,
+  SCOPE_VIOLATION_EVENT,
+]);
 export const INSIGHT_SEVERITIES = freezeArray(["info", "warn", "critical"]);
 export const MEMORY_TAG_RULES = Object.freeze({ pattern: "^[a-z0-9:-]{1,40}$", maxItems: 10, maxLength: 40 });
 

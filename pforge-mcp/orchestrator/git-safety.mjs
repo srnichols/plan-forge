@@ -4,7 +4,11 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { execSync, execFileSync } from "node:child_process";
 import { resolve, relative, join, dirname, basename, isAbsolute } from "node:path";
 import { parseGitPorcelain, parseShortstat } from "./hooks.mjs";
-import { matchScopeGlob, normalizeRepoPath } from "./scope-match.mjs";
+import {
+  evaluateScopeEnforcement,
+  matchScopeGlob,
+  normalizeRepoPath,
+} from "./scope-match.mjs";
 
 export function isDestructiveSliceTitle(title) {
   if (typeof title !== "string") return false;
@@ -771,6 +775,70 @@ export function detectScopeEscape({ slice, nameStatus } = {}) {
   const inScope = changed.filter((p) => scope.some((g) => matchScopeGlob(g, p)));
   if (inScope.length > 0) return { applicable: true, escaped: false, offending: [], scope };
   return { applicable: true, escaped: true, offending: changed, scope };
+}
+
+function _changedPathsSince({ cwd, startSha }) {
+  const options = { cwd, encoding: "utf-8", timeout: 5_000, stdio: ["ignore", "pipe", "pipe"] };
+  const tracked = execFileSync("git", ["diff", "--name-only", startSha], options)
+    .split(/\r?\n/);
+  const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], options)
+    .split(/\r?\n/);
+  return [...new Set([...tracked, ...untracked].map(normalizeRepoPath).filter(Boolean))];
+}
+
+function _scopeVerificationInput(slice) {
+  return Array.isArray(slice?.scope) ? slice.scope.filter(Boolean) : [];
+}
+
+function _scopeVerificationUnavailable(scope, mode) {
+  return {
+    applicable: false,
+    changed: [],
+    scope,
+    inScope: [],
+    outOfScope: [],
+    forbiddenHits: [],
+    shouldFail: false,
+    reason: null,
+    reportViolations: [],
+    mode,
+  };
+}
+
+/**
+ * Git-backed input for the additive scope enforcement modes. Unlike the
+ * legacy scope-escape wrapper, this includes committed and uncommitted tracked
+ * changes plus untracked files, so a worker cannot evade strict scope by
+ * leaving its diff unstaged.
+ */
+export function verifyScopeEnforcement({
+  slice,
+  cwd = process.cwd(),
+  startSha = null,
+  allowExtra = [],
+  forbidden = [],
+  mode = "warn",
+} = {}) {
+  const scope = _scopeVerificationInput(slice);
+  const notApplicable = _scopeVerificationUnavailable(scope, mode);
+  if (!startSha || (scope.length === 0 && forbidden.length === 0)) return notApplicable;
+  try {
+    const changed = _changedPathsSince({ cwd, startSha });
+    if (changed.length === 0) return notApplicable;
+    return {
+      applicable: true,
+      ...evaluateScopeEnforcement({
+        changed,
+        scope,
+        allowExtra,
+        forbidden,
+        mode,
+      }),
+      scope,
+    };
+  } catch {
+    return notApplicable;
+  }
 }
 
 /**

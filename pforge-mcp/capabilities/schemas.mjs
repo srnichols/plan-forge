@@ -15,6 +15,35 @@ export const CLI_SCHEMA = {
     smith: { description: "Diagnose environment + setup health", args: [], flags: {}, examples: ["pforge smith"] },
     check: { description: "Validate setup files", args: [], flags: {}, examples: ["pforge check"] },
     status: { description: "Show phase status from roadmap", args: [], flags: {}, examples: ["pforge status"] },
+    eval: {
+      description: "Export offline evaluation artifacts from Plan Forge run results",
+      subcommands: {
+        export: {
+          description: "Export one Foundry-compatible JSONL row per slice without network access",
+          args: [],
+          flags: {
+            "--format": {
+              type: "string",
+              enum: ["foundry-jsonl"],
+              default: "foundry-jsonl",
+              description: "Output format",
+            },
+            "--run": { type: "string", default: "latest", description: "Run directory id, or latest" },
+            "--out": { type: "path", description: "Write JSONL to this workspace-relative file; otherwise print to stdout" },
+            "--include-content": {
+              type: "boolean",
+              default: false,
+              description: "Include redacted, truncated plan query and last-attempt worker stdout response",
+            },
+          },
+          examples: [
+            "pforge eval export --format foundry-jsonl --run latest",
+            "pforge eval export --run latest --out .forge/evals/latest.jsonl --include-content",
+          ],
+        },
+      },
+      examples: ["pforge eval export --run latest"],
+    },
     cost: {
       description: "Print actual model cost and the bounded outcome scorecard from recent run artifacts",
       args: [],

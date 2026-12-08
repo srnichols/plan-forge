@@ -308,6 +308,7 @@ function Show-Help {
     Write-Host "  diagnose <file>   Multi-model bug investigation — root causes and fixes. Flags: --models m1,m2, --quorum=<preset>"
     Write-Host "  run-plan <plan>   Execute a hardened plan — spawn CLI workers, validate at every boundary, track tokens"
     Write-Host "  cost              Print token cost and verified-outcome scorecard. Flags: --scorecard, --runs <n>"
+    Write-Host "  eval export       Export offline Foundry-evaluation JSONL. Flags: --run, --out, --include-content"
     Write-Host "  version-bump <v>  Update version across all files (VERSION, package.json, docs, README)"
     Write-Host "  pending           List, diff, apply or discard guidance updates pforge update saved instead of overwriting your edits"
     Write-Host "  smith             Inspect your forge — environment, VS Code config, setup health, and common problems"
@@ -5451,6 +5452,23 @@ function Invoke-QuorumAnalyze {
     }
 }
 
+# ─── Command: eval ────────────────────────────────────────────────────
+function Invoke-Eval {
+    $subcommand = if ($Arguments.Count -gt 0) { $Arguments[0] } else { "" }
+    if ($subcommand -ne 'export') {
+        Write-Host "Usage: pforge eval export [--format foundry-jsonl] [--run <id|latest>] [--out <file>] [--include-content]" -ForegroundColor Yellow
+        exit 1
+    }
+    $evalArgs = @($Arguments | Select-Object -Skip 1)
+    Push-Location $RepoRoot
+    try {
+        & node (Join-Path $RepoRoot 'pforge-mcp/eval-export.mjs') '--cwd' $RepoRoot @evalArgs
+    } finally {
+        Pop-Location
+    }
+    exit $LASTEXITCODE
+}
+
 # ─── Command: cost ────────────────────────────────────────────────────
 function Invoke-Cost {
     $scorecardOnly = $false
@@ -8360,6 +8378,7 @@ switch ($Command) {
     'analyze'      { Invoke-Analyze }
     'diagnose'     { Invoke-Diagnose }
     'run-plan'     { Invoke-RunPlan }
+    'eval'         { Invoke-Eval }
     'cost'         { Invoke-Cost }
     'org-rules'    { Invoke-OrgRules }
     'drift'        { Invoke-Drift }

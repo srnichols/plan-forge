@@ -210,6 +210,7 @@ COMMANDS:
   diagnose <file>   Multi-model bug investigation — root causes and fixes. Flags: --models m1,m2, --quorum=<preset>
   run-plan <plan>   Execute a hardened plan — spawn CLI workers, validate at every boundary, track tokens
   cost              Print token cost and verified-outcome scorecard. Flags: --scorecard, --runs <n>
+  eval export       Export offline Foundry-evaluation JSONL. Flags: --run, --out, --include-content
   org-rules export  Export org custom instructions from .github/instructions/ for GitHub org settings
   drift             Score codebase against architecture guardrail rules — track drift over time
   incident <desc>   Capture an incident — record description, severity, affected files, and optional resolvedAt for MTTR
@@ -5043,6 +5044,20 @@ cmd_quorum_analyze() {
     "
 }
 
+# ─── Command: eval ─────────────────────────────────────────────────────
+cmd_eval() {
+    local subcommand="${1:-}"
+    if [ "$subcommand" != "export" ]; then
+        echo "Usage: pforge eval export [--format foundry-jsonl] [--run <id|latest>] [--out <file>] [--include-content]" >&2
+        exit 1
+    fi
+    shift
+    (
+        cd "$REPO_ROOT" || exit 1
+        node "$REPO_ROOT/pforge-mcp/eval-export.mjs" --cwd "$REPO_ROOT" "$@"
+    )
+}
+
 # ─── Command: cost ─────────────────────────────────────────────────────
 cmd_cost() {
     local scorecard_only=false
@@ -7855,6 +7870,7 @@ case "$COMMAND" in
     analyze)      cmd_analyze "$@" ;;
     diagnose)     cmd_diagnose "$@" ;;
     run-plan)     cmd_run_plan "$@" ;;
+    eval)         cmd_eval "$@" ;;
     cost)         cmd_cost "$@" ;;
     org-rules)    cmd_org_rules "$@" ;;
     drift)        cmd_drift "$@" ;;

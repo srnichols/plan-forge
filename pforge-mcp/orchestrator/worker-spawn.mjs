@@ -16,6 +16,7 @@ import {
 } from "./state.mjs";
 import {
   API_ALLOWED_ROLES,
+  LOCAL_API_ALLOWED_ROLES,
   COPILOT_SERVED_GROK_MODELS,
   QUORUM_PRESETS,
   DEFAULT_WORKER_OUTPUT_IDLE_MS,
@@ -80,10 +81,15 @@ export function resolveWorkerTimeoutMs(opts = {}) {
 // pattern and no OPENAI_API_KEY was set — even though gh-copilot was
 // installed and would have served it fine.
 
+const LOCAL_MODEL_PREFIX = "local/";
+const DEFAULT_LOCAL_BASE_URL = "http://127.0.0.1:11434/v1";
+const DEFAULT_API_TIMEOUT_MS = 300_000;
+
 /**
  * Providers that ONLY accept direct HTTP dispatch. gh-copilot does not
- * proxy these. If the corresponding env key is missing, the model is
- * unavailable — there is no CLI fallback to try.
+ * proxy these. If the corresponding provider configuration is missing, the
+ * model is unavailable — there is no CLI fallback to try. The local provider
+ * is the key-optional exception.
  */
 const DIRECT_API_ONLY = {
   xai: {
@@ -110,6 +116,17 @@ const DIRECT_API_ONLY = {
     // Azure OpenAI uses "api-key" header, NOT "Authorization: Bearer <key>"
     apiKeyHeader: "api-key",
     label: "Microsoft Azure AI Foundry",
+  },
+  local: {
+    pattern: (model) => model.startsWith(LOCAL_MODEL_PREFIX),
+    baseUrlKey: "PFORGE_LOCAL_BASE_URL",
+    defaultBaseUrl: DEFAULT_LOCAL_BASE_URL,
+    envKey: "PFORGE_LOCAL_API_KEY",
+    timeoutKey: "PFORGE_LOCAL_TIMEOUT_MS",
+    defaultTimeout: DEFAULT_API_TIMEOUT_MS,
+    apiKeyOptional: true,
+    allowedRoles: LOCAL_API_ALLOWED_ROLES,
+    label: "Local OpenAI-compatible",
   },
 };
 
@@ -339,9 +356,64 @@ function resolveFoundryBaseUrl(endpointKey) {
   return endpoint.replace(/\/$/, "") + "/openai/v1";
 }
 
+function resolveLocalBaseUrl(provider) {
+  const configured = process.env[provider.baseUrlKey] || provider.defaultBaseUrl;
+  try {
+    const parsed = new URL(configured.trim());
+    if (!["http:", "https:"].includes(parsed.protocol)) return null;
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveLocalTimeout(provider) {
+  const configured = Number(process.env[provider.timeoutKey]);
+  return Number.isFinite(configured) && configured > 0
+    ? configured
+    : provider.defaultTimeout;
+}
+
+function resolveApiAuthentication(name, provider) {
+  const azureAuthMode = process.env.AZURE_AUTH_MODE || "";
+  const entraAuth = name === "microsoft-foundry" &&
+    (azureAuthMode === "entra" || azureAuthMode === "managed-identity");
+  const apiKey = process.env[provider.envKey] ||
+    loadSecretFromForge(provider.envKey) ||
+    null;
+  if (!apiKey && !entraAuth && !provider.apiKeyOptional) return null;
+  return { apiKey, entraAuth };
+}
+
+function resolveApiBaseUrl(name, provider) {
+  if (provider.endpointKey) return resolveFoundryBaseUrl(provider.endpointKey);
+  if (name === "local") return resolveLocalBaseUrl(provider);
+  return provider.baseUrl;
+}
+
+function buildDetectedApiProvider(name, provider) {
+  const authentication = resolveApiAuthentication(name, provider);
+  if (!authentication) return null;
+  const baseUrl = resolveApiBaseUrl(name, provider);
+  if (!baseUrl) return null;
+  return {
+    name: provider.apiName || name,
+    baseUrl,
+    apiKey: authentication.apiKey,
+    envKey: provider.envKey,
+    label: provider.label,
+    entraAuth: authentication.entraAuth,
+    ...(provider.apiKeyHeader && { apiKeyHeader: provider.apiKeyHeader }),
+    ...(provider.timeoutKey && { timeout: resolveLocalTimeout(provider) }),
+    ...(provider.allowedRoles && { allowedRoles: provider.allowedRoles }),
+  };
+}
+
 /**
  * Detect which API provider (if any) handles a given model name.
- * Lookup order: environment variable → .forge/secrets.json → null
+ * Lookup order: environment variable → .forge/secrets.json → null. Local
+ * endpoints do not require an API key.
  *
  * NOTE: This ONLY returns a provider for models that the caller has decided
  * to route through direct HTTP. Routing decisions live in spawnWorker and
@@ -349,40 +421,12 @@ function resolveFoundryBaseUrl(endpointKey) {
  * that the CLI path is unavailable or inappropriate.
  *
  * @param {string} model - Model identifier (e.g., "grok-4.20-0309-non-reasoning")
- * @returns {{ name, baseUrl, apiKey, label } | null}
+ * @returns {{ name, baseUrl, apiKey, label, timeout?: number, allowedRoles?: Set<string> } | null}
  */
 function detectApiProvider(model) {
   if (!model) return null;
   for (const [name, provider] of Object.entries(API_PROVIDERS)) {
-    if (providerMatches(provider, model)) {
-      // Entra (Managed Identity / Service Principal) auth: when AZURE_AUTH_MODE
-      // is "entra" or "managed-identity" the token is resolved at call time via
-      // @azure/identity — no static API key is required or used.
-      const azureAuthMode = process.env.AZURE_AUTH_MODE || "";
-      const entraAuth = name === "microsoft-foundry" &&
-        (azureAuthMode === "entra" || azureAuthMode === "managed-identity");
-
-      // 1. Environment variable (preferred — never on disk)
-      const apiKey = process.env[provider.envKey] || loadSecretFromForge(provider.envKey);
-      if (!apiKey && !entraAuth) return null; // Model matches but no auth configured
-      // Endpoint-based providers (e.g., microsoft-foundry) compose baseUrl at
-      // detection time from a separate endpoint env var rather than a fixed URL.
-      const baseUrl = provider.endpointKey
-        ? resolveFoundryBaseUrl(provider.endpointKey)
-        : provider.baseUrl;
-      if (!baseUrl) return null; // Endpoint env var not configured
-      return {
-        name: provider.apiName || name,
-        baseUrl,
-        apiKey,
-        // Name only, never the value: the BYOK SDK path re-reads the key at call
-        // time so it is never carried through a config object or logged.
-        envKey: provider.envKey,
-        label: provider.label,
-        entraAuth,
-        ...(provider.apiKeyHeader && { apiKeyHeader: provider.apiKeyHeader }),
-      };
-    }
+    if (providerMatches(provider, model)) return buildDetectedApiProvider(name, provider);
   }
   return null;
 }
@@ -489,6 +533,9 @@ async function _resolveApiAuthHeaders(provider, model) {
     }
     return { headers: { Authorization: `Bearer ${entraToken}`, "Content-Type": "application/json" } };
   }
+  if (provider.name === "local" && !provider.apiKey) {
+    return { headers: { "Content-Type": "application/json" } };
+  }
   const headers = provider.apiKeyHeader
     ? { [provider.apiKeyHeader]: provider.apiKey, "Content-Type": "application/json" }
     : { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json" };
@@ -496,6 +543,9 @@ async function _resolveApiAuthHeaders(provider, model) {
 }
 
 function _buildApiSuccess({ data, choice, usage, completionDetails, model, provider, apiDurationMs: _apiDurationMs }) {
+  const isLocal = provider.name === "local";
+  const unreportedToken = isLocal ? null : 0;
+  const servedModel = data.model || model;
   return {
     output: choice?.message?.content || "",
     stderr: "",
@@ -503,22 +553,67 @@ function _buildApiSuccess({ data, choice, usage, completionDetails, model, provi
     exitCode: 0,
     timedOut: false,
     tokens: {
-      tokens_in: usage.prompt_tokens || 0,
-      tokens_out: usage.completion_tokens || 0,
-      model: data.model || model,
+      tokens_in: typeof usage.prompt_tokens === "number" ? usage.prompt_tokens : unreportedToken,
+      tokens_out: typeof usage.completion_tokens === "number" ? usage.completion_tokens : unreportedToken,
+      model: servedModel,
+      provider: provider.name,
       premiumRequests: 0,
       apiDurationMs: _apiDurationMs,
       sessionDurationMs: _apiDurationMs,
       codeChanges: null,
-      reasoning_tokens: completionDetails.reasoning_tokens || 0,
+      reasoning_tokens: typeof completionDetails.reasoning_tokens === "number"
+        ? completionDetails.reasoning_tokens
+        : unreportedToken,
     },
     worker: `api-${provider.name}`,
-    model: data.model || model,
+    model: servedModel,
+    ...(isLocal && { cost: { cost_usd: 0, source: "local" } }),
+  };
+}
+
+function resolveApiCallTimeout(provider, options) {
+  return provider.timeout || options.timeout || DEFAULT_API_TIMEOUT_MS;
+}
+
+function resolveApiModel(provider, model) {
+  if (provider.name === "microsoft-foundry") return model.replace(/^azure\//, "");
+  if (provider.name === "local") return model.slice(LOCAL_MODEL_PREFIX.length);
+  return model;
+}
+
+async function buildApiHttpError(provider, response) {
+  if (provider.name === "local") {
+    return new Error(`${provider.label} API error ${response.status}`);
+  }
+  const errBody = await response.text();
+  return new Error(`${provider.label} API error ${response.status}: ${errBody}`);
+}
+
+function buildApiTimeoutResult(provider, model, timeout) {
+  const isLocal = provider.name === "local";
+  const unreportedToken = isLocal ? null : 0;
+  return {
+    output: "",
+    stderr: `${provider.label} API call timed out after ${timeout}ms`,
+    jsonlEvents: [],
+    exitCode: -1,
+    timedOut: true,
+    tokens: {
+      tokens_in: unreportedToken,
+      tokens_out: unreportedToken,
+      reasoning_tokens: unreportedToken,
+      model,
+      provider: provider.name,
+    },
+    worker: `api-${provider.name}`,
+    model,
+    ...(isLocal && { cost: { cost_usd: 0, source: "local" } }),
   };
 }
 
 async function callApiWorker(prompt, model, provider, options = {}) {
-  const { timeout = 300_000, role = null } = options;
+  const timeout = resolveApiCallTimeout(provider, options);
+  const { role = null } = options;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -532,27 +627,23 @@ async function callApiWorker(prompt, model, provider, options = {}) {
   }
   const authHeaders = auth.headers;
 
-  const resolvedModel = provider.name === "microsoft-foundry"
-    ? model.replace(/^azure\//, "")
-    : model;
+  const resolvedModel = resolveApiModel(provider, model);
 
   try {
     const _apiStartMs = Date.now();
     const response = await fetch(`${provider.baseUrl}/chat/completions`, {
       method: "POST",
       headers: authHeaders,
-      body: JSON.stringify({ model: resolvedModel, messages }),
+      body: JSON.stringify({ model: resolvedModel, messages, stream: false }),
       signal: controller.signal,
     });
 
-    clearTimeout(timer);
-
     if (!response.ok) {
-      const errBody = await response.text();
-      throw new Error(`${provider.label} API error ${response.status}: ${errBody}`);
+      throw await buildApiHttpError(provider, response);
     }
 
     const data = await response.json();
+    clearTimeout(timer);
     const _apiDurationMs = Date.now() - _apiStartMs;
     const choice = data.choices?.[0];
     const usage = data.usage || {};
@@ -561,16 +652,7 @@ async function callApiWorker(prompt, model, provider, options = {}) {
   } catch (err) {
     clearTimeout(timer);
     if (err.name === "AbortError") {
-      return {
-        output: "",
-        stderr: `${provider.label} API call timed out after ${timeout}ms`,
-        jsonlEvents: [],
-        exitCode: -1,
-        timedOut: true,
-        tokens: { tokens_in: 0, tokens_out: 0, model },
-        worker: `api-${provider.name}`,
-        model,
-      };
+      return buildApiTimeoutResult(provider, model, timeout);
     }
     throw err;
   }
@@ -1528,11 +1610,24 @@ export function resolveRequiredCli(model) {
 function _probeDirectApiOnly(model, host) {
   const apiProvider = detectApiProvider(model);
   if (apiProvider) {
-    const billing = describeBillingSurface("direct-api", host);
+    const billing = apiProvider.name === "local"
+      ? { label: "Local endpoint (no provider API charge)" }
+      : describeBillingSurface("direct-api", host);
     return { model, available: true, via: "api", provider: apiProvider.name, host, billing: billing.label };
   }
   for (const [name, provider] of Object.entries(DIRECT_API_ONLY)) {
     if (providerMatches(provider, model)) {
+      if (name === "local") {
+        return {
+          model,
+          available: false,
+          via: "api",
+          provider: name,
+          host,
+          reason: "PFORGE_LOCAL_BASE_URL must be a valid http: or https: URL without embedded credentials",
+          install: "Set PFORGE_LOCAL_BASE_URL to the OpenAI-compatible local endpoint",
+        };
+      }
       return {
         model, available: false, via: "api", provider: name, host,
         reason: `${provider.envKey} not set`,
@@ -1888,7 +1983,14 @@ function _isPreferredGrokCliAvailable(model, cwd, workers = null) {
 function _resolveDirectApiOnlyRouting(model) {
   const apiProvider = detectApiProvider(model);
   if (apiProvider) return { apiProvider };
-  const matched = Object.values(DIRECT_API_ONLY).find((p) => providerMatches(p, model));
+  const matchedEntry = Object.entries(DIRECT_API_ONLY).find(([, provider]) => providerMatches(provider, model));
+  const matched = matchedEntry?.[1];
+  if (matchedEntry?.[0] === "local") {
+    throw new Error(
+      `Model "${model}" uses the Local OpenAI-compatible provider, but ` +
+      `PFORGE_LOCAL_BASE_URL must be a valid http: or https: URL without a username, password, query, or fragment.`
+    );
+  }
   const envKey = matched?.envKey || "the provider's API key";
   const label = matched?.label || "the provider";
   throw new Error(
@@ -1929,20 +2031,28 @@ function _resolveCopilotServableRouting(model, { cwd, host, hostPreference, role
 }
 
 export function _resolveApiProviderForRouting(model, worker, { cwd = process.cwd(), host = null, hostPreference = null, role = null, workers = null } = {}) {
-  if (worker || !model) return { apiProvider: null };
+  if (!model) return { apiProvider: null };
+  const isLocalModel = providerMatches(DIRECT_API_ONLY.local, model);
+  if (hasWorkerOverride(worker, isLocalModel)) return { apiProvider: null };
   if (_isPreferredGrokCliAvailable(model, cwd, workers)) return { apiProvider: null, forcedWorker: "grok" };
   if (isDirectApiOnlyModel(model)) return _resolveDirectApiOnlyRouting(model);
   if (isCopilotServableModel(model)) return _resolveCopilotServableRouting(model, { cwd, host, hostPreference, role });
   return { apiProvider: null };
 }
 
+function hasWorkerOverride(worker, isLocalModel) {
+  return Boolean(worker) && !isLocalModel;
+}
+
 function _enforceApiRoleGuard(apiProvider, role, model) {
   const effectiveRole = role || "code";
-  if (!API_ALLOWED_ROLES.has(effectiveRole)) {
+  const allowedRoles = apiProvider.allowedRoles || API_ALLOWED_ROLES;
+  if (!allowedRoles.has(effectiveRole)) {
+    const allowedRoleList = [...allowedRoles].join(", ");
     throw new Error(
       `Model "${model}" is routed through the ${apiProvider.label} API which cannot execute ` +
-      `tool calls or edit files. ${apiProvider.label} models are valid for reviewer, analysis, ` +
-      `and quorum roles — not as a primary code-writing worker. ` +
+      `tool calls or edit files. ${apiProvider.label} models are valid for these roles only: ` +
+      `${allowedRoleList} — not as a primary code-writing worker. ` +
       `For code, use claude-sonnet-5.5 (via gh-copilot) or claude-opus-5.5 (via claude CLI).`
     );
   }

@@ -370,6 +370,11 @@ export const CLI_SCHEMA = {
 export const CONFIG_SCHEMA = {
   $schema: "http://json-schema.org/draft-07/schema#",
   title: ".forge.json",
+  description:
+    "Plan Forge configuration. The optional local OpenAI-compatible provider uses " +
+    "PFORGE_LOCAL_BASE_URL (default http://127.0.0.1:11434/v1), optional " +
+    "PFORGE_LOCAL_API_KEY, and PFORGE_LOCAL_TIMEOUT_MS (default 300000 ms). " +
+    "These provider values are environment variables, not persisted .forge.json keys.",
   type: "object",
   properties: {
     pipelineVersion: { type: "string", description: "Pipeline version", default: "2.0" },

@@ -749,16 +749,28 @@ function debugCostLog(message) {
  *   reasoning_tokens?: number,
  *   service_tier?: 'standard'|'flex'|'priority'|'default'|null,
  *   cost_in_usd_ticks?: number,
- *   vendor?: 'anthropic'|'openai'|'xai'|'azure-openai'|'microsoft-foundry'|'unknown',
+ *   vendor?: 'anthropic'|'openai'|'xai'|'azure-openai'|'microsoft-foundry'|'local'|'unknown',
  *   provider?: string,
  *   deployment?: string,
  * }} tokens
  * @param {string} [worker] - Worker type: "gh-copilot", "claude", "codex", "api-xai", etc.
  * @returns {{
- *   cost_usd: number, model: string, tokens_in: number, tokens_out: number,
- *   cost_breakdown: object,
+ *   cost_usd: number, model: string, tokens_in: number|null, tokens_out: number|null,
+ *   cost_breakdown: object, source?: string,
  * }}
  */
+function _priceSliceLocal({ model, tokensIn, tokensOut, breakdown }) {
+  breakdown.authoritative_source = "local";
+  return {
+    cost_usd: 0,
+    source: "local",
+    model,
+    tokens_in: tokensIn,
+    tokens_out: tokensOut,
+    cost_breakdown: breakdown,
+  };
+}
+
 function _priceSliceSubscription({ tokens, model, tokensIn, tokensOut, breakdown }) {
   const premiumRequests = tokens?.premiumRequests || 0;
   const cost = premiumRequests * CLI_PER_REQUEST_USD;
@@ -896,19 +908,33 @@ function _priceSliceIsFoundry(tokens, worker) {
   return tokens?.provider === "microsoft-foundry" || worker === "api-microsoft-foundry";
 }
 
+function _priceSliceIsLocal(tokens, worker) {
+  return tokens?.provider === "local" || worker === "api-local";
+}
+
 function _priceSliceNumber(value) {
   return typeof value === "number" ? value : 0;
+}
+
+function _priceSliceLocalNumber(value) {
+  return typeof value === "number" ? value : null;
 }
 
 function _priceSliceContext(tokens, worker) {
   const rawModel = tokens?.model || "unknown";
   const isFoundry = _priceSliceIsFoundry(tokens, worker);
+  const isLocal = _priceSliceIsLocal(tokens, worker);
   return {
     model: isFoundry ? resolveFoundryModel(tokens?.deployment || rawModel) : rawModel,
-    tokensIn: _priceSliceNumber(tokens?.tokens_in),
-    tokensOut: _priceSliceNumber(tokens?.tokens_out),
+    tokensIn: isLocal
+      ? _priceSliceLocalNumber(tokens?.tokens_in)
+      : _priceSliceNumber(tokens?.tokens_in),
+    tokensOut: isLocal
+      ? _priceSliceLocalNumber(tokens?.tokens_out)
+      : _priceSliceNumber(tokens?.tokens_out),
     breakdown: emptyBreakdown(),
     isFoundry,
+    isLocal,
   };
 }
 
@@ -928,19 +954,35 @@ function _priceSliceUsesComputedVendorPricing(tokens) {
   return tokens?.vendor === "openai" || tokens?.vendor === "xai";
 }
 
-export function priceSlice(tokens, worker) {
-  const effectiveWorker = worker || tokens?.worker || tokens?.billing_provider || null;
-  const { model, tokensIn, tokensOut, breakdown, isFoundry } = _priceSliceContext(tokens, effectiveWorker);
-
-  if (_priceSliceUsesFlatSubscriptionPricing(effectiveWorker)) {
+function _priceSliceByBillingPath({
+  tokens, worker, model, tokensIn, tokensOut, breakdown, isLocal,
+}) {
+  if (isLocal) {
+    return _priceSliceLocal({ model, tokensIn, tokensOut, breakdown });
+  }
+  if (_priceSliceUsesFlatSubscriptionPricing(worker)) {
     return _priceSliceSubscription({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, breakdown: breakdown });
   }
-  if (_priceSliceUsesGhCopilotPricing(effectiveWorker)) {
+  if (_priceSliceUsesGhCopilotPricing(worker)) {
     return _priceSliceGhCopilot({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, breakdown: breakdown });
   }
   if (_priceSliceUsesXaiTicks(tokens)) {
     return _priceSliceXaiTicks({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, breakdown: breakdown });
   }
+  return null;
+}
+
+export function priceSlice(tokens, worker) {
+  const effectiveWorker = worker || tokens?.worker || tokens?.billing_provider || null;
+  const context = _priceSliceContext(tokens, effectiveWorker);
+  const specialized = _priceSliceByBillingPath({
+    tokens,
+    worker: effectiveWorker,
+    ...context,
+  });
+  if (specialized) return specialized;
+
+  const { model, tokensIn, tokensOut, breakdown, isFoundry } = context;
 
   const pricing = getPricing(model);
   breakdown.reasoning_tokens = tokens?.reasoning_tokens || 0;

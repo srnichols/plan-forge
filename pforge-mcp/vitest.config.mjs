@@ -96,6 +96,7 @@ const SOURCE_ONLY_SUITES = {
     "tests/dependency-advisory-floors.test.mjs",
     "tests/setup-next-steps.test.mjs",
     "tests/mcp-json-root.test.mjs",
+    "tests/ci-scope-backstop.test.mjs",
     // These read the checklist, the shared and template instruction directories, the workflow, the release checks and the git checkout.
     "tests/instruction-distribution.test.mjs",
     "tests/tests-leave-tracked-files.test.mjs",

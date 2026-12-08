@@ -7,6 +7,9 @@ PROJECT_DIR="${INPUT_PATH:-.}"
 FAIL_ON_WARNINGS="${INPUT_FAIL_ON_WARNINGS:-false}"
 RUN_SWEEP="${INPUT_SWEEP:-true}"
 SWEEP_FAIL="${INPUT_SWEEP_FAIL:-false}"
+RUN_SCOPE_CHECK="${INPUT_SCOPE_CHECK:-false}"
+SCOPE_PLAN_INPUT="${INPUT_PLAN:-}"
+BASE_REF_INPUT="${INPUT_BASE_REF:-}"
 
 PASS=0
 FAIL=0
@@ -214,6 +217,159 @@ if [ -d "$PLANS_DIR" ]; then
 fi
 
 echo ""
+
+# ═══════════════════════════════════════════════════════════════════
+# 5b. PLAN-FORGE SCOPE + LOCK BACKSTOP (optional)
+# ═══════════════════════════════════════════════════════════════════
+if [ "$RUN_SCOPE_CHECK" = "true" ]; then
+    echo "Scope Backstop:"
+
+    ACTION_ROOT="${GITHUB_ACTION_PATH:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+    SCOPE_PLAN="$SCOPE_PLAN_INPUT"
+    if [ -z "$SCOPE_PLAN" ]; then
+        if [ -f "$PROJECT_DIR/.forge/active-plan" ]; then
+            IFS= read -r SCOPE_PLAN < "$PROJECT_DIR/.forge/active-plan"
+            SCOPE_PLAN="$(printf '%s' "$SCOPE_PLAN" | tr -d '\r')"
+        else
+            fail "Scope backstop failed: no plan input or .forge/active-plan"
+            SCOPE_PLAN=""
+        fi
+    fi
+
+    case "$SCOPE_PLAN" in
+        /*) SCOPE_PLAN_PATH="$SCOPE_PLAN" ;;
+        "") SCOPE_PLAN_PATH="" ;;
+        *) SCOPE_PLAN_PATH="$PROJECT_DIR/$SCOPE_PLAN" ;;
+    esac
+
+    if [ -n "$BASE_REF_INPUT" ]; then
+        SCOPE_BASE_REF="$BASE_REF_INPUT"
+    elif [ -n "${GITHUB_BASE_REF:-}" ]; then
+        SCOPE_BASE_REF="origin/$GITHUB_BASE_REF"
+    else
+        SCOPE_BASE_REF="HEAD^"
+    fi
+
+    SCOPE_CHANGED_FILE="$(mktemp "${TMPDIR:-/tmp}/pforge-scope-changed.XXXXXX")"
+    SCOPE_SUMMARY_FILE="$(mktemp "${TMPDIR:-/tmp}/pforge-scope-summary.XXXXXX")"
+    if [ -z "$SCOPE_PLAN_PATH" ] || [ ! -f "$SCOPE_PLAN_PATH" ]; then
+        fail "Scope backstop failed: plan not found: ${SCOPE_PLAN_PATH:-$SCOPE_PLAN}"
+    elif ! git -C "$PROJECT_DIR" diff --name-only "$SCOPE_BASE_REF...HEAD" > "$SCOPE_CHANGED_FILE"; then
+        fail "Scope backstop failed: could not diff base ref '$SCOPE_BASE_REF'"
+    else
+        SCOPE_OUTPUT="$(
+            node --input-type=module - \
+                "$SCOPE_PLAN_PATH" \
+                "$SCOPE_CHANGED_FILE" \
+                "$SCOPE_SUMMARY_FILE" \
+                "$PROJECT_DIR" \
+                "$ACTION_ROOT" <<'SCOPE_NODE'
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { join, relative, resolve } from "node:path";
+
+const [planPath, changedPath, summaryPath, projectRootArg, actionRootArg] = process.argv.slice(2);
+const projectRoot = resolve(projectRootArg);
+const actionRoot = resolve(actionRootArg);
+const modulePath = (name) => pathToFileURL(join(actionRoot, "pforge-mcp", "orchestrator", name));
+const { parsePlan, computeLockHash } = await import(modulePath("plan-parser.mjs"));
+const { evaluateScopeEnforcement } = await import(modulePath("scope-match.mjs"));
+
+const planText = readFileSync(planPath, "utf8");
+const plan = parsePlan(planPath, projectRoot);
+const changed = readFileSync(changedPath, "utf8").split(/\r?\n/).filter(Boolean);
+const configPath = join(projectRoot, ".forge.json");
+let config = {};
+try {
+  config = JSON.parse(readFileSync(configPath, "utf8"));
+} catch {
+  // The main action setup-health check reports invalid or missing config.
+}
+
+const backticks = (entries) => [...new Set(
+  (Array.isArray(entries) ? entries : [])
+    .flatMap((entry) => [...String(entry).matchAll(/`([^`]+)`/g)].map((match) => match[1]))
+)];
+const scope = backticks(plan.scopeContract.inScope);
+const forbidden = backticks(plan.scopeContract.forbidden);
+const mode = ["off", "warn", "strict"].includes(config?.scope?.enforce)
+  ? config.scope.enforce
+  : "warn";
+const allowExtra = Array.isArray(config?.scope?.allowExtra)
+  ? config.scope.allowExtra
+  : ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"];
+const scopeResult = evaluateScopeEnforcement({
+  changed,
+  scope,
+  allowExtra,
+  forbidden,
+  mode,
+});
+const computedLockHash = computeLockHash(planText);
+const storedLockHash = plan.meta?.lockHash || null;
+const lockHashValid = Boolean(storedLockHash && storedLockHash === computedLockHash);
+const failures = [];
+if (scopeResult.shouldFail) {
+  const paths = scopeResult.reason === "forbidden-path"
+    ? scopeResult.forbiddenHits
+    : (scopeResult.legacyOutOfScope.length > 0
+      ? scopeResult.legacyOutOfScope
+      : scopeResult.outOfScope);
+  failures.push(`${scopeResult.reason}: ${paths.join(", ") || "(no path)"}`);
+}
+if (!lockHashValid) {
+  failures.push(storedLockHash
+    ? `lockHash invalid (stored ${storedLockHash}, computed ${computedLockHash})`
+    : `lockHash missing (computed ${computedLockHash})`);
+}
+
+const warnings = scopeResult.reportViolations.length > 0
+  ? [`out-of-scope: ${scopeResult.reportViolations.join(", ")}`]
+  : [];
+const status = failures.length > 0 ? "fail" : warnings.length > 0 ? "warn" : "pass";
+const planRel = relative(projectRoot, planPath).replace(/\\/g, "/") || planPath;
+const summary = [
+  "## Plan Forge Scope Backstop",
+  "",
+  "| Check | Result |",
+  "|---|---|",
+  `| Plan | \`${planRel}\` |`,
+  `| Mode | \`${mode}\` |`,
+  `| Changed paths | ${changed.length} |`,
+  `| Scope | ${scope.length > 0 ? `\`${scope.join("`, `")}\`` : "unscoped"} |`,
+  `| lockHash | ${lockHashValid ? "valid" : "invalid"} |`,
+  `| Result | **${status.toUpperCase()}** |`,
+  "",
+  ...warnings.map((message) => `- Warning: ${message}`),
+  ...failures.map((message) => `- Failure: ${message}`),
+  "",
+].join("\n");
+writeFileSync(summaryPath, summary);
+process.stdout.write([
+  `Scope mode: ${mode}`,
+  `Changed paths: ${changed.length}`,
+  `lockHash: ${lockHashValid ? "valid" : "invalid"}`,
+  ...warnings,
+  ...failures,
+].join("\n"));
+process.exitCode = status === "fail" ? 1 : status === "warn" ? 2 : 0;
+SCOPE_NODE
+        )"
+        SCOPE_STATUS=$?
+        if [ "$SCOPE_STATUS" -eq 0 ]; then
+            pass "Scope backstop passed"
+        elif [ "$SCOPE_STATUS" -eq 2 ]; then
+            warn "Scope backstop warning: $SCOPE_OUTPUT"
+        else
+            fail "Scope backstop failed: $SCOPE_OUTPUT"
+        fi
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$SCOPE_SUMMARY_FILE" ]; then
+            cat "$SCOPE_SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
+        fi
+    fi
+    rm -f "$SCOPE_CHANGED_FILE" "$SCOPE_SUMMARY_FILE"
+    echo ""
+fi
 
 # ═══════════════════════════════════════════════════════════════════
 # 6. COMPLETENESS SWEEP (optional)

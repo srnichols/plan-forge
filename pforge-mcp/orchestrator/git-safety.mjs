@@ -10,6 +10,8 @@ import {
   normalizeRepoPath,
 } from "./scope-match.mjs";
 
+const MAX_GIT_ERROR_TEXT = 200;
+
 export function isDestructiveSliceTitle(title) {
   if (typeof title !== "string") return false;
   return /^\s*(teardown|cleanup|rollback|postmortem|finalize)\b/i.test(title);
@@ -313,7 +315,7 @@ export function pushSliceSnapshot({ cwd = process.cwd(), sliceNumber, _execSync 
     _execSync("git", ["stash", "push", "-u", "-m", stashRef], { cwd, encoding: "utf-8", timeout: 10_000 });
     return { pushed: true, stashRef };
   } catch (err) {
-    return { pushed: false, stashRef: null, reason: (err?.message || "git-failed").slice(0, 200) };
+    return { pushed: false, stashRef: null, reason: (err?.message || "git-failed").slice(0, MAX_GIT_ERROR_TEXT) };
   }
 }
 
@@ -355,7 +357,7 @@ export function popSliceSnapshot({ cwd = process.cwd(), sliceNumber, _execSync =
       if (m && m[2].trim() === message) { stashRef = m[1]; break; }
     }
   } catch (err) {
-    return { restored: false, error: `git stash list failed: ${(err?.message || "").slice(0, 200)}` };
+    return { restored: false, error: `git stash list failed: ${(err?.message || "").slice(0, MAX_GIT_ERROR_TEXT)}` };
   }
   if (!stashRef) {
     // Nothing to restore (push reported `clean-tree`, or someone else dropped it).

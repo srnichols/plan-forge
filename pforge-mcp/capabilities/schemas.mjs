@@ -441,6 +441,17 @@ export const CONFIG_SCHEMA = {
         },
       },
     },
+    telemetry: {
+      type: "object",
+      description: "OpenTelemetry correlation identity. Prompt and completion capture is intentionally unsupported.",
+      properties: {
+        agentId: {
+          type: "string",
+          description: "Stable gen_ai.agent.id for external trace registration. Defaults at runtime to plan-forge/<projectName>.",
+          default: "plan-forge/<projectName>",
+        },
+      },
+    },
     quorum: {
       type: "object",
       description: "Multi-model consensus configuration (v2.5; models refreshed 2026-09-30)",

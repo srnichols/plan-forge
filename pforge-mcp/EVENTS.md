@@ -188,6 +188,29 @@ Emitted when a slice or its validation gate fails.
 }
 ```
 
+### `chat-completed`
+Emitted for every worker attempt that returns a model plus reported token
+usage. Token fields that the provider did not report are `null`, never `0`.
+Payloads never contain prompt or completion text.
+
+```json
+{
+  "type": "chat-completed",
+  "model": "gpt-6-luna",
+  "provider": "openai",
+  "inputTokens": 12000,
+  "outputTokens": 1800,
+  "cacheReadTokens": 4000,
+  "cacheCreationInputTokens": 250,
+  "reasoningTokens": 300,
+  "costUsd": 0.042,
+  "durationMs": 18234,
+  "sliceNumber": "3",
+  "sliceId": "3",
+  "runId": "2026-12-07T22-10-00-000Z_Phase-X"
+}
+```
+
 ### `run-completed`
 Emitted when all slices finish (pass or fail).
 

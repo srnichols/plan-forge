@@ -1297,7 +1297,12 @@ function _runPlanPrePlanPreflight({ plan, planPath, cwd, allowRetrograde }) {
 function _setupRunInfrastructure({ planPath, cwd, mode, effectiveModel, plan, eventHandler }) {
   const runDir = createRunDir(cwd, planPath);
   const logHandler = new LogEventHandler(runDir);
-  const trace = createTraceContext(planPath, { mode, model: effectiveModel, sliceCount: plan.slices.length });
+  const trace = createTraceContext(planPath, {
+    mode,
+    model: effectiveModel,
+    sliceCount: plan.slices.length,
+    cwd,
+  });
   const telemetryHandler = createTelemetryHandler(trace, runDir);
   const isCliRun = !eventHandler;
   const combinedHandler = _buildCombinedEventHandler(telemetryHandler, eventHandler, logHandler, isCliRun);
@@ -2645,9 +2650,18 @@ async function _executeSliceDispatchWorkerForAttempt({
     };
   }
   if (worker === "copilot-coding-agent") {
+    const attemptStarted = Date.now();
     const dispatched = await _executeSliceDispatchCopilot({ slice, cwd, _dispatchSlice, _pollPullRequest });
+    _emitWorkerChatCompleted({
+      eventBus,
+      workerResult: dispatched.workerResult,
+      slice,
+      runDir,
+      durationMs: Date.now() - attemptStarted,
+    });
     return { workerResult: dispatched.workerResult, copilotDispatchData: dispatched.copilotDispatchData };
   }
+  const attemptStarted = Date.now();
   const { proxy, proxyEnv } = await _executeSliceStartProxy({ networkAllowed, networkEnforce, runDir, slice });
   try {
     const workerResult = await spawnWorker(sliceInstructions, {
@@ -2661,10 +2675,86 @@ async function _executeSliceDispatchWorkerForAttempt({
       networkEnforce,
       unknownKinds,
     });
+    _emitWorkerChatCompleted({
+      eventBus,
+      workerResult,
+      slice,
+      runDir,
+      durationMs: Date.now() - attemptStarted,
+    });
     return { workerResult, copilotDispatchData: null };
   } finally {
     if (proxy) try { proxy.stop(); } catch { /* ignore */ }
   }
+}
+
+function _chatReportedNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function _chatUsage(tokens) {
+  return {
+    inputTokens: _chatReportedNumber(tokens.tokens_in),
+    outputTokens: _chatReportedNumber(tokens.tokens_out),
+    cacheReadTokens: _chatReportedNumber(tokens.cache_read_tokens),
+    cacheCreationInputTokens: _chatReportedNumber(tokens.cache_creation_input_tokens),
+    reasoningTokens: _chatReportedNumber(tokens.reasoning_tokens),
+  };
+}
+
+function _chatDuration(tokens, fallback) {
+  return Number.isFinite(tokens.sessionDurationMs)
+    ? tokens.sessionDurationMs
+    : fallback;
+}
+
+function _chatProvider(tokens, model) {
+  return tokens.vendor || deriveVendorFromModel(model) || "unknown";
+}
+
+function _chatSliceNumber(slice) {
+  return String(slice?.number ?? "");
+}
+
+function _chatEventContext(workerResult) {
+  if (!workerResult) return null;
+  const tokens = workerResult.tokens ?? {};
+  const usage = _chatUsage(tokens);
+  if (!workerResult.model) return null;
+  if (usage.inputTokens === null && usage.outputTokens === null) return null;
+  return { tokens, usage, model: workerResult.model, worker: workerResult.worker };
+}
+
+export function buildChatCompletedEvent({
+  workerResult,
+  slice,
+  runId,
+  durationMs,
+} = {}) {
+  const context = _chatEventContext(workerResult);
+  if (!context) return null;
+  const cost = calculateSliceCost(context.tokens, context.worker);
+  return {
+    model: context.model,
+    provider: _chatProvider(context.tokens, context.model),
+    ...context.usage,
+    costUsd: cost.cost_usd,
+    durationMs: _chatDuration(context.tokens, durationMs),
+    sliceNumber: _chatSliceNumber(slice),
+    sliceId: _chatSliceNumber(slice),
+    runId,
+  };
+}
+
+function _emitWorkerChatCompleted({ eventBus, workerResult, slice, runDir, durationMs }) {
+  if (!eventBus) return;
+  const event = buildChatCompletedEvent({
+    workerResult,
+    slice,
+    runId: basename(runDir),
+    durationMs,
+  });
+  if (event) eventBus.emit("chat-completed", event);
 }
 
 /** SDK auto tier for a slice running on "auto" (no model); null when a model is set. */

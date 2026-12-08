@@ -19,7 +19,7 @@ Set once at SDK initialization. Applied to every span and metric from this proce
 
 Spans and metrics come from the instrumentation scope `pforge-mcp`. The SDK is started with `getNodeAutoInstrumentations()`.
 
-The local `trace.json` carries its own `resource` block, written by `createTraceContext`: `service.name` `"plan-forge-orchestrator"`, `service.version` (hard-coded `"2.4.0"`, which is not the release version), `host.name`, `os.type`, `user.name` and `project.name`. None of these reach the OTLP resource, and the two `service.name` values differ.
+The local `trace.json` carries its own `resource` block, written by `createTraceContext`: `service.name` `"plan-forge-orchestrator"`, `service.version` resolved from the installed Plan Forge version, `host.name`, `os.type`, `user.name` and `project.name`. None of these reach the OTLP resource, and the two `service.name` values differ.
 
 ---
 
@@ -27,7 +27,7 @@ The local `trace.json` carries its own `resource` block, written by `createTrace
 
 ### 1. LLM Call Span — `gen_ai.chat` (CLIENT)
 
-Implemented by `_emitChatSpan`, which runs on a `chat-completed` orchestrator event. **Nothing in the orchestrator emits that event today** (only the handler and tests reference it), so this span and the two [metrics](#metrics) below do not appear in real runs. Wiring the emitter is tracked in Phase-63.
+Implemented by `_emitChatSpan`, which runs on a `chat-completed` orchestrator event. The orchestrator emits this event for every worker attempt that reports a model plus input/output usage, including retry attempts. Prompt and completion text are never attached.
 
 **Span name**: `"gen_ai.chat {model}"` — e.g. `"gen_ai.chat claude-sonnet-5.5"`
 
@@ -39,9 +39,13 @@ Implemented by `_emitChatSpan`, which runs on a `chat-completed` orchestrator ev
 | `gen_ai.response.model` | string | Model that answered, when the event carries it |
 | `gen_ai.usage.input_tokens` | int | Input tokens |
 | `gen_ai.usage.output_tokens` | int | Output tokens |
+| `gen_ai.usage.cache_read.input_tokens` | int | Provider-reported cache-read input tokens, when reported |
+| `gen_ai.usage.cache_creation.input_tokens` | int | Provider-reported cache-creation input tokens, when reported |
+| `gen_ai.usage.reasoning.output_tokens` | int | Provider-reported reasoning output tokens, when reported |
 | `pforge.cost.usd` | double | Computed cost in USD (vendor-namespace; no `gen_ai.cost` exists in spec) |
 | `pforge.slice.number` | string | Current slice number (correlation) |
 | `pforge.run.id` | string | Run ID (correlation) |
+| `gen_ai.conversation.id` | string | Stable run ID, shared with the agent and workflow spans |
 
 ---
 
@@ -53,12 +57,17 @@ Emitted by `emitToolSpan`, which the tool-call wrapper in `server/tool-handlers.
 
 | Attribute | Type | Notes |
 |---|---|---|
+| `gen_ai.operation.name` | string | Always `"execute_tool"` |
+| `gen_ai.tool.name` | string | MCP tool identifier |
+| `gen_ai.tool.type` | string | `"extension"` for MCP tools |
+| `gen_ai.tool.call.id` | string | Included when the caller supplies one |
 | `pforge.tool.name` | string | Tool identifier (e.g. `"forge_run_plan"`) |
 | `pforge.tool.duration_ms` | int | Call duration |
 | `pforge.tool.error` | boolean | `true` when the tool returned an error |
-| `pforge.run.id` | string | Always `""` today: the wrapper does not pass a run ID, so a tool span cannot be matched to a run |
+| `pforge.run.id` | string | Active run ID when a plan run is in progress; empty outside a run |
 
-The `gen_ai.operation.name`, `gen_ai.tool.name`, `gen_ai.tool.type` and `gen_ai.tool.call.id` attributes of the GenAI convention are not set (see [Specified but not implemented](#specified-but-not-implemented)).
+When Plan Forge has an active slice, the tool span is started with the slice's
+active OpenTelemetry context. Outside a run it is emitted without a parent.
 
 ---
 
@@ -70,6 +79,9 @@ Emitted on the `slice-started` event. The span is started and ended at once, so 
 
 | Attribute | Type | Notes |
 |---|---|---|
+| `gen_ai.operation.name` | string | Always `"invoke_agent"` |
+| `gen_ai.agent.id` | string | Stable `telemetry.agentId`, default `plan-forge/<projectName>` |
+| `gen_ai.conversation.id` | string | Run ID |
 | `gen_ai.agent.name` | string | Slice identifier (e.g. `"slice-3"`) |
 | `gen_ai.agent.version` | string | Plan commit SHA |
 | `pforge.plan.name` | string | Plan name (e.g. `"Phase-28.2"`) |
@@ -78,7 +90,8 @@ Emitted on the `slice-started` event. The span is started and ended at once, so 
 | `pforge.actor.source` | string | Event field: `"orchestrator"` \| `"worker"` \| `"user"` \| `"hook"` \| `"environment"` |
 | `pforge.action.security_risk` | string | Event field: `"none"` \| `"low"` \| `"medium"` \| `"high"` \| `"critical"` |
 
-`gen_ai.operation.name` and `gen_ai.agent.id` are not set. Backends that evaluate `invoke_agent` spans, such as Microsoft Foundry trace evaluation, key on both (see [Specified but not implemented](#specified-but-not-implemented)).
+The agent span is a child of the plan's `invoke_workflow` span. Foundry
+external-agent registration can match it by `gen_ai.agent.id`.
 
 ---
 
@@ -90,6 +103,8 @@ Emitted once per `pforge run-plan` invocation, on the `run-started` event. Like 
 
 | Attribute | Type | Notes |
 |---|---|---|
+| `gen_ai.operation.name` | string | Always `"invoke_workflow"` |
+| `gen_ai.conversation.id` | string | Run ID |
 | `gen_ai.workflow.name` | string | Plan identifier from the `run-started` event |
 | `pforge.plan.path` | string | Same value as `gen_ai.workflow.name` |
 | `pforge.plan.commit_sha` | string | Plan commit SHA, when known |
@@ -116,12 +131,13 @@ Emitted on the `gate-passed` event. No `gen_ai.*` attributes — gates are Plan 
 
 ## Metrics
 
-Two histogram instruments are recorded by `_recordChatMetrics` alongside the chat span, so they share its limitation: they fire only on a `chat-completed` event, which no orchestrator code emits today.
+Two histogram instruments are recorded by `_recordChatMetrics` alongside each
+real `chat-completed` event emitted by the orchestrator.
 
 | Instrument | Unit | Description | Key attributes |
 |---|---|---|---|
 | `gen_ai.client.operation.duration` | `s` | End-to-end LLM call latency | `gen_ai.operation.name`, `gen_ai.system`, `gen_ai.request.model`, `gen_ai.response.model` |
-| `gen_ai.client.token.usage` | `{token}` | Token count per call, one observation per token class | the same attributes plus `gen_ai.token.type` (`"input"` \| `"output"`) |
+| `gen_ai.client.token.usage` | `{token}` | Token count per call, one observation per token class | the same attributes plus `gen_ai.token.type` (`"input"` \| `"output"` \| `"cache_read"` \| `"cache_creation"` \| `"reasoning"`) |
 
 The metric attributes name the provider with `gen_ai.system`, where the chat span uses `gen_ai.provider.name`. Plan Forge passes no metric reader to the SDK, so export behavior follows the OpenTelemetry SDK's own configuration.
 
@@ -133,16 +149,11 @@ The original specification (Phase-OTEL-AUDIT-EXPORT; [`enterprise-fleet-readines
 
 | Item | Specified as | Why it matters |
 |---|---|---|
-| `gen_ai.operation.name` on `invoke_agent`, `invoke_workflow` and `execute_tool` spans | `"invoke_agent"`, `"invoke_workflow"`, `"execute_tool"` | Required by the GenAI semantic conventions; backends use it to recognise agent spans |
-| `gen_ai.agent.id` on `invoke_agent` spans | Not in the original specification | Microsoft Foundry matches a trace to a registered external agent by this attribute |
-| `gen_ai.tool.name`, `gen_ai.tool.type`, `gen_ai.tool.call.id` on `execute_tool` spans | Tool identity per the convention | Tool analytics in GenAI-aware backends |
-| Chat-span attributes `gen_ai.usage.reasoning.output_tokens`, `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens`, `gen_ai.response.id`, `gen_ai.response.finish_reasons`, `pforge.actor.source`, `pforge.action.security_risk`, `error.type` | Chat span attributes | Cache and reasoning cost analysis; error attribution |
-| Token types `cache_read`, `cache_creation`, `reasoning` on `gen_ai.client.token.usage` | Token-class observations | Cost analysis |
+| Chat-span attributes `gen_ai.response.id`, `gen_ai.response.finish_reasons`, `pforge.actor.source`, `pforge.action.security_risk`, `error.type` | Chat span attributes | Additional response and error attribution |
 | Event `gen_ai.client.inference.operation.details` carrying `gen_ai.prompt` and `gen_ai.completion` | Gated by `telemetry.captureContent: true` in `.forge.json` (default `false`, a PII guard) | Prompt and completion capture. The code does not read the setting and never attaches content to a span |
 | Event `gen_ai.evaluation.result` | Emitted on `forge_analyze` and on quorum synthesis, with score, model and pass/fail | Evaluation results in the trace backend. Nothing emits it |
-| Span parent-child links (`invoke_workflow` > `invoke_agent` > `chat`, `execute_tool`, gate) | A span tree | OTLP spans are started without a parent today; correlate by `pforge.run.id`. The local `trace.json` does carry `parentSpanId` |
 | Span kind `INTERNAL` for tool, slice, workflow and gate spans | `INTERNAL` | The code uses `CLIENT` for all five |
-| Resource attributes `service.version`, `service.namespace`, `host.name`, `os.type` | Set once at SDK initialization | Not set on the OTLP resource. `service.version` (hard-coded `"2.4.0"`), `host.name` and `os.type` appear only in the local `trace.json` resource block |
+| Resource attributes `service.version`, `service.namespace`, `host.name`, `os.type` | Set once at SDK initialization | Not set on the OTLP resource. They appear only in the local `trace.json` resource block, whose `service.version` is the installed Plan Forge version |
 
 ---
 
@@ -199,7 +210,11 @@ None. The `telemetry.captureContent` setting described in the original specifica
 
 ## Span Relationships
 
-OTLP spans are not linked by parent and child today: each is started on its own. On the workflow, slice, gate and chat spans `pforge.run.id` carries the local trace's ID (`traceId` in `trace.json` and `manifest.json`), so those spans can be matched to each other and to a run's artifacts. Tool spans cannot, because their `pforge.run.id` is empty. The local `trace.json` does record `parentSpanId` and is the place to read a run's span tree. The tree that the original specification described for OTLP is listed under [Specified but not implemented](#specified-but-not-implemented).
+When the OpenTelemetry API is installed, Plan Forge builds the parent context as
+`invoke_workflow` → `invoke_agent` → chat, tool or gate span. The active run ID
+also appears as `gen_ai.conversation.id` and `pforge.run.id`; MCP tool spans
+receive it when a plan run is active. The local `trace.json` retains the same
+relationships through `parentSpanId`, including when OTLP emission is disabled.
 
 ---
 

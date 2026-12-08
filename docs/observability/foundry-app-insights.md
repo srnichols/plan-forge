@@ -51,7 +51,10 @@ The `@azure/monitor-opentelemetry` package configures its own exporter from insi
 
 ## What Plan Forge Sends
 
-The spans the code emits today are `invoke_workflow`, `invoke_agent slice-N`, `run_gate slice-N` and `execute_tool <name>`, all kind `CLIENT` and none linked to a parent. The `gen_ai.chat` span and the `gen_ai.client.*` metrics are not emitted yet. [`otel-schema.md`](otel-schema.md) lists every attribute, and what the original specification described but the code does not do.
+Plan Forge emits a parented tree of `invoke_workflow`, `invoke_agent slice-N`,
+chat, gate and `execute_tool` spans plus the `gen_ai.client.*` metrics.
+[`otel-schema.md`](otel-schema.md) lists every attribute and the remaining
+optional gaps. Prompt and completion text are never exported.
 
 Where the spans land, and how their attributes are exposed, depends on your ingestion route, so the query below is illustrative. Adjust the table and column names to what your resource shows.
 
@@ -69,7 +72,10 @@ dependencies
 
 ## Multi-Agent OTel Semantic Conventions
 
-A proposal for multi-agent OpenTelemetry conventions (`execute_task`, `agent_to_agent_interaction`) was under discussion between Microsoft and Cisco Outshift. Plan Forge emits neither. Its `invoke_agent` and `invoke_workflow` spans use the GenAI agent-span names, without the `gen_ai.operation.name` attribute that the convention pairs with them.
+Plan Forge's `invoke_agent`, `invoke_workflow`, chat and `execute_tool` spans
+carry the corresponding `gen_ai.operation.name` attributes. Plan Forge does
+not emit the separate multi-agent `execute_task` or `agent_to_agent_interaction`
+operations.
 
 ---
 
@@ -87,7 +93,12 @@ Exporting spans to the Application Insights resource attached to a Foundry proje
 2. register the agent as an external agent, a record in the project that links incoming traces to the Foundry agent experience, with an `otel_agent_id`;
 3. emit a top-level `invoke_agent` span, with `gen_ai.operation.name` set to `invoke_agent`, whose `gen_ai.agent.id` equals that ID.
 
-Multi-turn evaluation by conversation additionally needs a stable `gen_ai.conversation.id` and the message attributes on the `invoke_agent` spans. Plan Forge emits none of `gen_ai.agent.id`, `gen_ai.operation.name` or `gen_ai.conversation.id` today, so its spans do not match a registered agent. Until it does, query Application Insights directly. Emitting a stable agent ID and an optional registration step are tracked in Phase-63, as opt-in features that change nothing for users who do not enable them.
+Plan Forge now emits `gen_ai.agent.id`, `gen_ai.operation.name` and
+`gen_ai.conversation.id`. Set `.forge.json#telemetry.agentId` if the default
+`plan-forge/<projectName>` is not suitable, then register exactly the same value
+as the external agent's `otel_agent_id`. Registration remains optional and
+changes nothing for users who do not enable it. Message attributes are still
+omitted because Plan Forge does not export prompt or completion content.
 
 ---
 

@@ -1,7 +1,7 @@
 /**
  * Plan Forge — Phase-60 Slice 2: SDK-backed worker for COPILOT_SERVABLE models.
  *
- * Wraps @github/copilot-sdk CopilotClient/createSession to run a slice prompt
+ * Wraps the Copilot SDK CopilotClient/createSession adapter to run a slice prompt
  * without spawning a CLI process. Selected by spawnWorker() only when
  * routing.copilotSdk === "prefer"; the existing spawn path is the fallback.
  *
@@ -17,15 +17,18 @@ import { fileURLToPath } from "node:url";
 import { resolveFrameworkVersion } from "../update-check.mjs";
 import { PERMISSION_DECISION_EVENT } from "../enums.mjs";
 import { SECURITY_RISK } from "./constants.mjs";
+import {
+  openCopilotSdkSession,
+  SDK_AUTO_TIERS,
+} from "./copilot-sdk-adapter.mjs";
+
+export { SDK_AUTO_TIERS };
 
 /** Same default as the spawn path's worker timeout. */
 const DEFAULT_SDK_TIMEOUT_MS = 1_200_000;
 
 /** Message provenance for orchestrator-sent prompts (SDK MessageSource `agent-*`). */
 export const ORCHESTRATOR_MESSAGE_SOURCE = "agent-pforge-orchestrator";
-
-/** Tiers accepted by the SDK's `autoTier` session option. */
-export const SDK_AUTO_TIERS = Object.freeze(["efficiency", "balance", "intelligence", "fast"]);
 
 let _clientInfo = null;
 
@@ -42,13 +45,6 @@ export function buildSdkClientInfo() {
   return _clientInfo;
 }
 
-/** Config shared by createSession and resumeSession. */
-function _sessionConfig({ model, onPermissionRequest, onEvent, cwd, autoTier }) {
-  const config = { model, onPermissionRequest, onEvent, workingDirectory: cwd };
-  if (SDK_AUTO_TIERS.includes(autoTier)) config.autoTier = autoTier;
-  return config;
-}
-
 // ─── Default SDK factory (lazy import to avoid hard dependency) ───────────────
 
 /**
@@ -63,27 +59,16 @@ async function _defaultCreateSession({ model, cwd, onPermissionRequest, onEvent,
     // Declining here makes spawnWorker keep their direct API path.
     throw Object.assign(new Error(`BYOK provider "${provider.type}" is not supported through the Copilot SDK; using the direct API`), { code: "SDK_BYOK_UNSUPPORTED" });
   }
-  let sdk;
-  try {
-    sdk = await import("@github/copilot-sdk");
-  } catch (err) {
-    throw Object.assign(
-      new Error(`@github/copilot-sdk not available: ${err.message}`),
-      { code: "SDK_IMPORT_FAILED" },
-    );
-  }
-  const { CopilotClient } = sdk;
-  const client = new CopilotClient({ useLoggedInUser: true, workingDirectory: cwd, clientInfo: buildSdkClientInfo() });
-  try {
-    const config = _sessionConfig({ model, onPermissionRequest, onEvent, cwd, autoTier });
-    const session = resume && sessionId
-      ? await client.resumeSession(sessionId, config)
-      : await client.createSession(sessionId ? { ...config, sessionId } : config);
-    return { session, client };
-  } catch (err) {
-    await _stopClient(client);
-    throw err;
-  }
+  return openCopilotSdkSession({
+    model,
+    cwd,
+    onPermissionRequest,
+    onEvent,
+    sessionId,
+    resume,
+    autoTier,
+    clientInfo: buildSdkClientInfo(),
+  });
 }
 
 async function _stopClient(client) {

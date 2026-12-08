@@ -308,9 +308,24 @@ export function isApiOnlyModel(model) {
  * Detects Azure Government cloud by `.azure.us` domain suffix.
  * Phase-FOUNDRY-PROVIDER: exported for testability.
  * @param {string} [endpoint] — AZURE_OPENAI_ENDPOINT value; defaults to env var
+ * @param {string} [cwd] — project directory for an optional azure.entraScope override
  * @returns {string}
  */
-export function getFoundryAuthScope(endpoint) {
+function loadAzureEntraScopeOverride(cwd) {
+  try {
+    const configPath = resolve(cwd, ".forge.json");
+    if (!existsSync(configPath)) return null;
+    const config = JSON.parse(readFileSync(configPath, "utf8"));
+    const scope = config?.azure?.entraScope;
+    return typeof scope === "string" && scope.trim() ? scope.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getFoundryAuthScope(endpoint, cwd = process.cwd()) {
+  const configuredScope = loadAzureEntraScopeOverride(cwd);
+  if (configuredScope) return configuredScope;
   const ep = endpoint || process.env.AZURE_OPENAI_ENDPOINT || "";
   return ep.includes(".azure.us")
     ? "https://cognitiveservices.azure.us/.default"
@@ -326,15 +341,17 @@ export function getFoundryAuthScope(endpoint) {
  *
  * Scope: https://cognitiveservices.azure.com/.default (standard) or
  *        https://cognitiveservices.azure.us/.default (Azure Government, detected
- *        when AZURE_OPENAI_ENDPOINT ends with .azure.us).
+ *        when AZURE_OPENAI_ENDPOINT ends with .azure.us). A project may override
+ *        the value with azure.entraScope for Foundry resource/project endpoints.
  *
+ * @param {string|null} [scopeOverride]
  * @returns {Promise<string|null>} Bearer token string, or null if unavailable.
  */
-async function resolveAzureEntraToken() {
+async function resolveAzureEntraToken(scopeOverride = null) {
   try {
     const { DefaultAzureCredential } = await import("@azure/identity");
     const credential = new DefaultAzureCredential();
-    const scope = getFoundryAuthScope();
+    const scope = scopeOverride || getFoundryAuthScope();
     const tokenResponse = await credential.getToken(scope);
     return tokenResponse?.token || null;
   } catch {
@@ -392,7 +409,7 @@ function resolveApiBaseUrl(name, provider) {
   return provider.baseUrl;
 }
 
-function buildDetectedApiProvider(name, provider) {
+function buildDetectedApiProvider(name, provider, cwd) {
   const authentication = resolveApiAuthentication(name, provider);
   if (!authentication) return null;
   const baseUrl = resolveApiBaseUrl(name, provider);
@@ -404,6 +421,9 @@ function buildDetectedApiProvider(name, provider) {
     envKey: provider.envKey,
     label: provider.label,
     entraAuth: authentication.entraAuth,
+    ...(authentication.entraAuth && {
+      entraScope: getFoundryAuthScope(baseUrl, cwd),
+    }),
     ...(provider.apiKeyHeader && { apiKeyHeader: provider.apiKeyHeader }),
     ...(provider.timeoutKey && { timeout: resolveLocalTimeout(provider) }),
     ...(provider.allowedRoles && { allowedRoles: provider.allowedRoles }),
@@ -421,12 +441,13 @@ function buildDetectedApiProvider(name, provider) {
  * that the CLI path is unavailable or inappropriate.
  *
  * @param {string} model - Model identifier (e.g., "grok-4.20-0309-non-reasoning")
+ * @param {string} [cwd] - Project directory used for endpoint-specific config
  * @returns {{ name, baseUrl, apiKey, label, timeout?: number, allowedRoles?: Set<string> } | null}
  */
-function detectApiProvider(model) {
+function detectApiProvider(model, cwd = process.cwd()) {
   if (!model) return null;
   for (const [name, provider] of Object.entries(API_PROVIDERS)) {
-    if (providerMatches(provider, model)) return buildDetectedApiProvider(name, provider);
+    if (providerMatches(provider, model)) return buildDetectedApiProvider(name, provider, cwd);
   }
   return null;
 }
@@ -513,7 +534,7 @@ export function buildApiMessages(prompt, role) {
  */
 async function _resolveApiAuthHeaders(provider, model) {
   if (provider.entraAuth) {
-    const entraToken = await resolveAzureEntraToken();
+    const entraToken = await resolveAzureEntraToken(provider.entraScope);
     if (!entraToken) {
       return {
         error: {
@@ -542,32 +563,52 @@ async function _resolveApiAuthHeaders(provider, model) {
   return { headers };
 }
 
-function _buildApiSuccess({ data, choice, usage, completionDetails, model, provider, apiDurationMs: _apiDurationMs }) {
+function _buildApiSuccessTokens({
+  usage, completionDetails, servedModel, provider, resolvedModel, apiDurationMs,
+}) {
   const isLocal = provider.name === "local";
+  const isFoundry = provider.name === "microsoft-foundry";
   const unreportedToken = isLocal ? null : 0;
-  const servedModel = data.model || model;
+  const vendor = deriveVendorFromModel(servedModel);
+  return {
+    tokens_in: typeof usage.prompt_tokens === "number" ? usage.prompt_tokens : unreportedToken,
+    tokens_out: typeof usage.completion_tokens === "number" ? usage.completion_tokens : unreportedToken,
+    model: servedModel,
+    provider: provider.name,
+    ...(isFoundry && { deployment: resolvedModel }),
+    ...(vendor && { vendor }),
+    premiumRequests: 0,
+    apiDurationMs,
+    sessionDurationMs: apiDurationMs,
+    codeChanges: null,
+    reasoning_tokens: typeof completionDetails.reasoning_tokens === "number"
+      ? completionDetails.reasoning_tokens
+      : unreportedToken,
+  };
+}
+
+function _buildApiSuccess({
+  data, choice, usage, completionDetails, model, provider, resolvedModel,
+  apiDurationMs,
+}) {
+  const servedModel = data.model || resolvedModel || model;
   return {
     output: choice?.message?.content || "",
     stderr: "",
     jsonlEvents: [],
     exitCode: 0,
     timedOut: false,
-    tokens: {
-      tokens_in: typeof usage.prompt_tokens === "number" ? usage.prompt_tokens : unreportedToken,
-      tokens_out: typeof usage.completion_tokens === "number" ? usage.completion_tokens : unreportedToken,
-      model: servedModel,
-      provider: provider.name,
-      premiumRequests: 0,
-      apiDurationMs: _apiDurationMs,
-      sessionDurationMs: _apiDurationMs,
-      codeChanges: null,
-      reasoning_tokens: typeof completionDetails.reasoning_tokens === "number"
-        ? completionDetails.reasoning_tokens
-        : unreportedToken,
-    },
+    tokens: _buildApiSuccessTokens({
+      usage,
+      completionDetails,
+      servedModel,
+      provider,
+      resolvedModel,
+      apiDurationMs,
+    }),
     worker: `api-${provider.name}`,
     model: servedModel,
-    ...(isLocal && { cost: { cost_usd: 0, source: "local" } }),
+    ...(provider.name === "local" && { cost: { cost_usd: 0, source: "local" } }),
   };
 }
 
@@ -589,8 +630,9 @@ async function buildApiHttpError(provider, response) {
   return new Error(`${provider.label} API error ${response.status}: ${errBody}`);
 }
 
-function buildApiTimeoutResult(provider, model, timeout) {
+function buildApiTimeoutResult(provider, model, resolvedModel, timeout) {
   const isLocal = provider.name === "local";
+  const isFoundry = provider.name === "microsoft-foundry";
   const unreportedToken = isLocal ? null : 0;
   return {
     output: "",
@@ -602,11 +644,12 @@ function buildApiTimeoutResult(provider, model, timeout) {
       tokens_in: unreportedToken,
       tokens_out: unreportedToken,
       reasoning_tokens: unreportedToken,
-      model,
+      model: resolvedModel || model,
       provider: provider.name,
+      ...(isFoundry && resolvedModel && { deployment: resolvedModel }),
     },
     worker: `api-${provider.name}`,
-    model,
+    model: resolvedModel || model,
     ...(isLocal && { cost: { cost_usd: 0, source: "local" } }),
   };
 }
@@ -648,11 +691,20 @@ async function callApiWorker(prompt, model, provider, options = {}) {
     const choice = data.choices?.[0];
     const usage = data.usage || {};
     const completionDetails = usage.completion_tokens_details || {};
-    return _buildApiSuccess({ data, choice, usage, completionDetails, model, provider, apiDurationMs: _apiDurationMs });
+    return _buildApiSuccess({
+      data,
+      choice,
+      usage,
+      completionDetails,
+      model,
+      provider,
+      resolvedModel,
+      apiDurationMs: _apiDurationMs,
+    });
   } catch (err) {
     clearTimeout(timer);
     if (err.name === "AbortError") {
-      return buildApiTimeoutResult(provider, model, timeout);
+      return buildApiTimeoutResult(provider, model, resolvedModel, timeout);
     }
     throw err;
   }
@@ -1980,8 +2032,8 @@ function _isPreferredGrokCliAvailable(model, cwd, workers = null) {
   return (workers || detectWorkers(cwd)).some((w) => w.name === "grok" && w.available);
 }
 
-function _resolveDirectApiOnlyRouting(model) {
-  const apiProvider = detectApiProvider(model);
+function _resolveDirectApiOnlyRouting(model, cwd) {
+  const apiProvider = detectApiProvider(model, cwd);
   if (apiProvider) return { apiProvider };
   const matchedEntry = Object.entries(DIRECT_API_ONLY).find(([, provider]) => providerMatches(provider, model));
   const matched = matchedEntry?.[1];
@@ -2035,7 +2087,7 @@ export function _resolveApiProviderForRouting(model, worker, { cwd = process.cwd
   const isLocalModel = providerMatches(DIRECT_API_ONLY.local, model);
   if (hasWorkerOverride(worker, isLocalModel)) return { apiProvider: null };
   if (_isPreferredGrokCliAvailable(model, cwd, workers)) return { apiProvider: null, forcedWorker: "grok" };
-  if (isDirectApiOnlyModel(model)) return _resolveDirectApiOnlyRouting(model);
+  if (isDirectApiOnlyModel(model)) return _resolveDirectApiOnlyRouting(model, cwd);
   if (isCopilotServableModel(model)) return _resolveCopilotServableRouting(model, { cwd, host, hostPreference, role });
   return { apiProvider: null };
 }

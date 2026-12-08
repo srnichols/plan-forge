@@ -381,6 +381,45 @@ export const CONFIG_SCHEMA = {
     templateVersion: { type: "string", description: "Plan Forge template version" },
     projectName: { type: "string", description: "Project name (used for OpenBrain memory scoping)" },
     preset: { type: "string", enum: ["dotnet", "typescript", "python", "java", "go", "swift", "rust", "php", "azure-iac", "custom"] },
+    azure: {
+      type: "object",
+      description: "Azure OpenAI and Microsoft Foundry authentication configuration",
+      properties: {
+        entraScope: {
+          type: "string",
+          default: "https://cognitiveservices.azure.com/.default",
+          description:
+            "Microsoft Entra token scope for Azure inference. The default is for Azure OpenAI resource endpoints; " +
+            "use https://ai.azure.com/.default for Foundry resource or project endpoints when required.",
+        },
+      },
+    },
+    pricing: {
+      type: "object",
+      description: "Operator-owned provider pricing overrides",
+      properties: {
+        azureRouter: {
+          type: "object",
+          description:
+            "Azure model-router input-token fee. The dated null default means the official public fee " +
+            "was unavailable during verification, so estimated cost reports mark the fee unknown.",
+          properties: {
+            inputFeePerMTokens: {
+              type: ["number", "null"],
+              minimum: 0,
+              default: null,
+              description: "Router fee in USD per one million input tokens; null preserves unknown attribution.",
+            },
+            asOf: {
+              type: "string",
+              format: "date",
+              default: "2026-12-07",
+              description: "Date on which the configured router fee was verified.",
+            },
+          },
+        },
+      },
+    },
     agents: { type: "array", items: { type: "string", enum: ["claude", "cursor", "codex"] }, description: "Configured agent adapters" },
     modelRouting: {
       type: "object",

@@ -105,6 +105,19 @@ Plan Forge uses `DefaultAzureCredential` which automatically picks up:
 
 > If `@azure/identity` is not installed when `AZURE_AUTH_MODE=entra`, Plan Forge returns a clear error and exits the slice — no crash.
 
+The default inference scope remains
+`https://cognitiveservices.azure.com/.default` for Azure OpenAI resource
+endpoints. Microsoft Foundry resource and project endpoints use
+`https://ai.azure.com/.default`; configure that explicitly when needed:
+
+```json
+{
+  "azure": {
+    "entraScope": "https://ai.azure.com/.default"
+  }
+}
+```
+
 ---
 
 ## Azure Government Cloud
@@ -129,6 +142,80 @@ pforge run-plan --quorum=power-gov docs/plans/my-plan.md
 ```
 
 Models: `gpt-5.6-terra`, `gpt-5.6-sol`, `gpt-5.1` (the models Azure Government's Foundry catalog serves); reviewer `gpt-5.6-terra`. Threshold: 5 (same as `power`).
+
+---
+
+## Model Router
+
+A Microsoft Foundry model-router deployment is an ordinary chat deployment.
+Select it with the normal Plan Forge prefix, for example
+`azure/my-router-deployment`. Plan Forge sends the deployment name in the
+request and continues to use `/openai/v1/chat/completions`.
+
+The router response's top-level `model` field identifies the model that served
+the request. Plan Forge preserves both values:
+
+- `tokens.deployment` is the requested router deployment
+- `tokens.model` is the served model
+
+Cost reporting resolves the served model through `MODEL_PRICING`, so a router
+call is not priced as the literal router deployment name. A versioned response
+such as `gpt-4.1-2025-04-14` resolves to the registry's matching `gpt-4.1`
+entry. Direct deployments whose requested and served pricing models match do
+not incur a router attribution fee.
+
+Microsoft bills router calls per input token in addition to the selected
+model's usage. The public Microsoft pricing page did not expose a numeric rate
+during the 2026-12-07 verification, so Plan Forge defaults the fee to `null`.
+Unknown means the result contains the served-model cost and:
+
+```json
+{
+  "routerFee": "unknown",
+  "routerFeeAsOf": "2026-12-07"
+}
+```
+
+Set `pricing.azureRouter.inputFeePerMTokens` only from a rate you have verified
+for your Azure price list or agreement:
+
+```json
+{
+  "pricing": {
+    "azureRouter": {
+      "inputFeePerMTokens": null,
+      "asOf": "2026-12-07"
+    }
+  }
+}
+```
+
+Replace `null` with the verified USD fee per one million input tokens and
+update `asOf`. Plan Forge then adds that amount proportionally to the
+served-model cost and reports it in `cost_breakdown.azure_router_fee`.
+
+To cap routed traffic, use the router deployment's TPM/RPM quota. A new
+deployment receives 10 units by default, where one unit is 1,000 TPM and
+1 RPM. Keep the deployment at only the capacity it needs, use a restricted
+model subset or cost-oriented routing mode when appropriate, and monitor Azure
+Cost Management budgets. A rate limit caps traffic; the Plan Forge pricing
+override only estimates accounting and is not an enforcement control.
+
+### Verification references (2026-12-07)
+
+- [Model router FAQ](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router-faq):
+  response attribution and per-input-token billing behavior; page updated
+  2026-12-03.
+- [Model router API reference](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router-apis):
+  ordinary `/openai/v1` chat deployment and
+  `https://ai.azure.com/.default`; page updated 2026-11-18.
+- [Model router quotas](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router-quotas):
+  1,000 TPM / 1 RPM per unit and 10 units by default; page updated 2026-12-03.
+- [Azure OpenAI v1 endpoint authentication](https://learn.microsoft.com/en-us/azure/developer/ai/how-to/switching-endpoints):
+  `https://cognitiveservices.azure.com/.default` for Azure OpenAI resource
+  endpoints; page updated 2026-08-24.
+- [Foundry Models pricing](https://azure.microsoft.com/en-us/pricing/details/ai-foundry-models/model-router/):
+  the public router rate rendered as unavailable (`$-`) on verification day.
 
 ---
 

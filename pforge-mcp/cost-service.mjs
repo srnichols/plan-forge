@@ -23,6 +23,12 @@ import { quotaCacheGet, compareSliceEstimate } from "./foundry-quota.mjs";
 
 const VALID_COST_SOURCE_LABELS = new Set(COST_SOURCES);
 const COPILOT_PRICING_PATH = new URL("./copilot-pricing.json", import.meta.url);
+const TOKENS_PER_MILLION = 1_000_000;
+const MODEL_VERSION_SUFFIX = /-\d{4}-\d{2}-\d{2}$/;
+const DEFAULT_AZURE_ROUTER_PRICING = Object.freeze({
+  inputFeePerMTokens: null,
+  asOf: "2026-12-07",
+});
 /** Share of estimated gh-copilot input assumed to be cache reads (history totals include them). */
 export const COPILOT_ESTIMATE_CACHE_READ_SHARE = 0.30;
 
@@ -542,6 +548,38 @@ function resolveFoundryModel(deployment) {
   return (deployment && map[deployment]) || deployment || "unknown";
 }
 
+function resolveFoundryPricingModel(model) {
+  const mapped = resolveFoundryModel(model);
+  if (MODEL_PRICING[mapped]) return mapped;
+  const withoutVersion = mapped.replace(MODEL_VERSION_SUFFIX, "");
+  return MODEL_PRICING[withoutVersion] ? withoutVersion : mapped;
+}
+
+function loadAzureRouterPricing() {
+  try {
+    const configPath = resolve(process.cwd(), ".forge.json");
+    const config = existsSync(configPath)
+      ? JSON.parse(readFileSync(configPath, "utf8"))
+      : {};
+    const configured = config?.pricing?.azureRouter;
+    const configuredFee = configured?.inputFeePerMTokens;
+    return {
+      inputFeePerMTokens:
+        typeof configuredFee === "number" &&
+        Number.isFinite(configuredFee) &&
+        configuredFee >= 0
+          ? configuredFee
+          : DEFAULT_AZURE_ROUTER_PRICING.inputFeePerMTokens,
+      asOf:
+        typeof configured?.asOf === "string" && configured.asOf
+          ? configured.asOf
+          : DEFAULT_AZURE_ROUTER_PRICING.asOf,
+    };
+  } catch {
+    return { ...DEFAULT_AZURE_ROUTER_PRICING };
+  }
+}
+
 const CLI_PER_REQUEST_USD = 0.01;
 const WORKER_COST_PROVIDERS = Object.freeze({
   "gh-copilot": "gh-copilot",
@@ -920,21 +958,68 @@ function _priceSliceLocalNumber(value) {
   return typeof value === "number" ? value : null;
 }
 
+function _priceSliceFoundryContext(tokens) {
+  const deployment = typeof tokens?.deployment === "string"
+    ? tokens.deployment
+    : null;
+  const reportedModel = typeof tokens?.model === "string" && tokens.model !== "unknown"
+    ? tokens.model
+    : null;
+  const requestedModel = resolveFoundryPricingModel(deployment || reportedModel);
+  const servedModel = resolveFoundryPricingModel(reportedModel || deployment);
+  return {
+    model: servedModel,
+    deployment,
+    isRouted: Boolean(
+      deployment &&
+      reportedModel &&
+      requestedModel !== servedModel
+    ),
+  };
+}
+
+function _priceSliceTokenContext(tokens, isLocal) {
+  if (isLocal) {
+    return {
+      tokensIn: _priceSliceLocalNumber(tokens?.tokens_in),
+      tokensOut: _priceSliceLocalNumber(tokens?.tokens_out),
+    };
+  }
+  return {
+    tokensIn: _priceSliceNumber(tokens?.tokens_in),
+    tokensOut: _priceSliceNumber(tokens?.tokens_out),
+  };
+}
+
+function _priceSliceAttributionContext(tokens, worker, rawModel) {
+  if (_priceSliceIsFoundry(tokens, worker)) {
+    return {
+      isFoundry: true,
+      ..._priceSliceFoundryContext(tokens),
+    };
+  }
+  return {
+    isFoundry: false,
+    model: rawModel,
+    deployment: null,
+    isRouted: false,
+  };
+}
+
 function _priceSliceContext(tokens, worker) {
   const rawModel = tokens?.model || "unknown";
-  const isFoundry = _priceSliceIsFoundry(tokens, worker);
   const isLocal = _priceSliceIsLocal(tokens, worker);
+  const attribution = _priceSliceAttributionContext(tokens, worker, rawModel);
+  const tokenContext = _priceSliceTokenContext(tokens, isLocal);
   return {
-    model: isFoundry ? resolveFoundryModel(tokens?.deployment || rawModel) : rawModel,
-    tokensIn: isLocal
-      ? _priceSliceLocalNumber(tokens?.tokens_in)
-      : _priceSliceNumber(tokens?.tokens_in),
-    tokensOut: isLocal
-      ? _priceSliceLocalNumber(tokens?.tokens_out)
-      : _priceSliceNumber(tokens?.tokens_out),
+    model: attribution.model,
+    tokensIn: tokenContext.tokensIn,
+    tokensOut: tokenContext.tokensOut,
     breakdown: emptyBreakdown(),
-    isFoundry,
+    isFoundry: attribution.isFoundry,
     isLocal,
+    isAzureRouted: attribution.isRouted,
+    deployment: attribution.deployment,
   };
 }
 
@@ -972,6 +1057,36 @@ function _priceSliceByBillingPath({
   return null;
 }
 
+function _withAzureRouterCost(cost, { tokensIn, isAzureRouted, deployment }) {
+  if (!isAzureRouted) return cost;
+  const routerPricing = loadAzureRouterPricing();
+  const routerFeePerMTokens = routerPricing.inputFeePerMTokens;
+  const costBreakdown = { ...cost.cost_breakdown };
+  if (routerFeePerMTokens === null) {
+    costBreakdown.azure_router_fee = null;
+    return {
+      ...cost,
+      cost_breakdown: costBreakdown,
+      deployment,
+      routerFee: "unknown",
+      routerFeeAsOf: routerPricing.asOf,
+    };
+  }
+  const routerFee = roundUsd(
+    tokensIn * (routerFeePerMTokens / TOKENS_PER_MILLION)
+  );
+  costBreakdown.azure_router_fee = routerFee;
+  return {
+    ...cost,
+    cost_usd: roundUsd(cost.cost_usd + routerFee),
+    cost_breakdown: costBreakdown,
+    deployment,
+    routerFee,
+    routerFeePerMTokens,
+    routerFeeAsOf: routerPricing.asOf,
+  };
+}
+
 export function priceSlice(tokens, worker) {
   const effectiveWorker = worker || tokens?.worker || tokens?.billing_provider || null;
   const context = _priceSliceContext(tokens, effectiveWorker);
@@ -980,21 +1095,33 @@ export function priceSlice(tokens, worker) {
     worker: effectiveWorker,
     ...context,
   });
-  if (specialized) return specialized;
+  if (specialized) {
+    return _withAzureRouterCost(specialized, {
+      tokensIn: context.tokensIn,
+      isAzureRouted: context.isAzureRouted,
+      deployment: context.deployment,
+    });
+  }
 
   const { model, tokensIn, tokensOut, breakdown, isFoundry } = context;
 
   const pricing = getPricing(model);
   breakdown.reasoning_tokens = tokens?.reasoning_tokens || 0;
 
+  let result;
   if (tokens?.vendor === "anthropic") {
-    return _priceSliceAnthropic({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, pricing: pricing, breakdown: breakdown });
-  }
-  if (_priceSliceUsesComputedVendorPricing(tokens)) {
-    return _priceSliceOpenAiXai({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, pricing: pricing, breakdown: breakdown });
+    result = _priceSliceAnthropic({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, pricing: pricing, breakdown: breakdown });
+  } else if (_priceSliceUsesComputedVendorPricing(tokens)) {
+    result = _priceSliceOpenAiXai({ tokens: tokens, model: model, tokensIn: tokensIn, tokensOut: tokensOut, pricing: pricing, breakdown: breakdown });
+  } else {
+    result = _priceSliceDefault({ tokensIn: tokensIn, tokensOut: tokensOut, model: model, pricing: pricing, breakdown: breakdown, isFoundry: isFoundry });
   }
 
-  return _priceSliceDefault({ tokensIn: tokensIn, tokensOut: tokensOut, model: model, pricing: pricing, breakdown: breakdown, isFoundry: isFoundry });
+  return _withAzureRouterCost(result, {
+    tokensIn,
+    isAzureRouted: context.isAzureRouted,
+    deployment: context.deployment,
+  });
 }
 
 /**

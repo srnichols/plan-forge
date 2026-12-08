@@ -41,7 +41,11 @@ import { fileURLToPath } from "node:url";
 import { detectPreset } from "./detect-preset.mjs";
 import { BACKUP_DIR, classifyFile, loadShippedHashes, readPlaceholderValues } from "./update-guard.mjs";
 import { classifyManifest, isPackageManifest } from "./manifest-merge.mjs";
-import { migrateForgeConfig } from "./migrate-forge-config.mjs";
+import {
+  inspectRootMcpMigration,
+  migrateForgeConfig,
+  planHookConfigMigration,
+} from "./migrate-forge-config.mjs";
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 const CATALOG_PATH = join(MODULE_DIR, "preset-catalog.json");
@@ -259,11 +263,47 @@ function getByPath(obj, path) {
   return path.split(".").reduce((node, key) => (node && typeof node === "object" ? node[key] : undefined), obj);
 }
 
-/** `.forge.json` additions `migrate-forge-config.mjs` would make — reported only; applying them stays with that module (D2). */
+/** Configuration migrations `migrate-forge-config.mjs` would make — reported only; applying stays with that module. */
 function computeConfigMigrations(projectRoot, config) {
-  if (!config || typeof config !== "object" || Array.isArray(config)) return [];
-  const { config: migrated, added } = migrateForgeConfig(config);
-  return added.map((key) => ({ key, value: getByPath(migrated, key) }));
+  const migrations = [];
+  if (config && typeof config === "object" && !Array.isArray(config)) {
+    const { config: migrated, added } = migrateForgeConfig(config);
+    migrations.push(...added.map((key) => ({ key, value: getByPath(migrated, key) })));
+  }
+
+  const hookConfigPath = join(projectRoot, ".github/hooks/plan-forge.json");
+  const precommitPath = join(projectRoot, ".github/hooks/plan-forge/precommit.json");
+  try {
+    if (existsSync(hookConfigPath)) {
+      const hookConfig = JSON.parse(readFileSync(hookConfigPath, "utf8").replace(/^\uFEFF/, ""));
+      const precommit = existsSync(precommitPath)
+        ? JSON.parse(readFileSync(precommitPath, "utf8").replace(/^\uFEFF/, ""))
+        : null;
+      const migration = planHookConfigMigration({ config: hookConfig, precommit });
+      if (migration.configChanged) {
+        migrations.push({ key: "hooks/plan-forge.json", value: "add version and extract legacy preCommit" });
+      }
+      if (migration.precommitChanged) {
+        migrations.push({ key: "hooks/plan-forge/precommit.json", value: "merge preserved PreCommit chain" });
+      }
+    }
+  } catch {
+    migrations.push({
+      key: "hooks/plan-forge.json",
+      value: "manual review required; applying migrator will not overwrite malformed JSON",
+    });
+  }
+
+  const rootMcp = inspectRootMcpMigration({ projectRoot });
+  if (rootMcp.changed) {
+    migrations.push({
+      key: ".mcp.json",
+      value: "add missing Plan Forge server entries with tools: ['*']",
+    });
+  } else if (rootMcp.warnings.length > 0) {
+    migrations.push({ key: ".mcp.json", value: "manual review required; malformed JSON" });
+  }
+  return migrations;
 }
 
 function scanPrompts({ sourceRoot, projectRoot, guardCtx, customOnly }) {
@@ -587,7 +627,7 @@ export function renderReport(plan) {
   ];
   if (plan.configMigrations.length > 0) {
     lines.push("");
-    lines.push(".forge.json additions pending:");
+    lines.push("Configuration migrations pending:");
     for (const m of plan.configMigrations) lines.push(`  ${m.key} = ${JSON.stringify(m.value)}`);
   }
   return lines.join("\n");

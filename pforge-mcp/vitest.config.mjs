@@ -95,6 +95,7 @@ const SOURCE_ONLY_SUITES = {
     "tests/bash-3-2-portability.test.mjs",
     "tests/dependency-advisory-floors.test.mjs",
     "tests/setup-next-steps.test.mjs",
+    "tests/mcp-json-root.test.mjs",
     // These read the checklist, the shared and template instruction directories, the workflow, the release checks and the git checkout.
     "tests/instruction-distribution.test.mjs",
     "tests/tests-leave-tracked-files.test.mjs",
@@ -134,6 +135,9 @@ const SOURCE_ONLY_SUITES = {
     "tests/baselines.test.mjs",
     "tests/diff-classify-hook-staged-diff.test.mjs",
     "tests/forbidden-matcher.test.mjs",
+    "tests/forbidden-matcher-copilot-dialect.test.mjs",
+    "tests/hooks-config-contract.test.mjs",
+    "tests/update-hooks-migration.test.mjs",
     "tests/full-suite-regression.test.mjs",
     "tests/issue-257-memory-enumeration.test.mjs",
     "tests/meta-287-hook-launchers.test.mjs",

@@ -5,9 +5,9 @@
  * either a builtin check (e.g. master-branch reject) or an external
  * command whose stdout returns JSON `{ blocked, message?, advisory? }`.
  *
- * Chain config lives in `plan-forge.json` (adjacent to this file) under
- * `hooks.preCommit.chain[]`. When no chain config is found, the hook
- * falls back to the legacy master-reject behavior.
+ * Chain config lives in `plan-forge/precommit.json` (adjacent to this file)
+ * under `chain[]`. The legacy `plan-forge.json#hooks.preCommit.chain[]` shape
+ * remains readable for two minor releases and emits a deprecation warning.
  *
  * Human commits (PFORGE_RUN_PLAN_ACTIVE absent) skip chain enforcement
  * unless an entry explicitly opts in via `"always": true`.
@@ -18,8 +18,10 @@
 
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const warnedLegacyConfig = new Set();
 
 /**
  * Detect the repository's default branch name.
@@ -74,14 +76,15 @@ export function loadPreCommitConfig(cwd = process.cwd()) {
 }
 
 /**
- * Load the PreCommit chain from plan-forge.json.
+ * Load the PreCommit chain from its dedicated config file.
  *
  * Resolution order:
  *   1. Explicit `configPath` (for testing)
- *   2. `plan-forge.json` adjacent to this file
- *   3. `.forge.json` at `cwd` → `hooks.preCommit.chain`
+ *   2. `plan-forge/precommit.json` adjacent to this file
+ *   3. Legacy `plan-forge.json` adjacent to this file
+ *   4. `.forge.json` at `cwd` → `hooks.preCommit.chain`
  *
- * @param {{ cwd?: string, configPath?: string }} options
+ * @param {{ cwd?: string, configPath?: string, hookDir?: string }} options
  * @returns {Array<{ name: string, type: string, command?: string, windows?: string, timeout?: number, always?: boolean }>}
  */
 export function loadChainConfig(options = {}) {
@@ -92,12 +95,20 @@ export function loadChainConfig(options = {}) {
     return readChainFromFile(options.configPath);
   }
 
-  // Adjacent plan-forge.json (primary location when deployed)
-  const hookDir = dirname(fileURLToPath(import.meta.url));
-  const adjacentPath = resolve(hookDir, "plan-forge.json");
-  if (existsSync(adjacentPath)) {
-    const chain = readChainFromFile(adjacentPath);
+  const hookDir = options.hookDir || dirname(fileURLToPath(import.meta.url));
+  const dedicatedPath = resolve(hookDir, "plan-forge", "precommit.json");
+  if (existsSync(dedicatedPath)) {
+    const chain = readChainFromFile(dedicatedPath);
     if (chain.length > 0) return chain;
+  }
+
+  const legacyPath = resolve(hookDir, "plan-forge.json");
+  if (existsSync(legacyPath)) {
+    const chain = readChainFromFile(legacyPath);
+    if (chain.length > 0) {
+      warnLegacyConfig(legacyPath);
+      return chain;
+    }
   }
 
   // Fallback: .forge.json at project root
@@ -117,10 +128,18 @@ export function loadChainConfig(options = {}) {
 function readChainFromFile(filePath) {
   try {
     const raw = JSON.parse(readFileSync(filePath, "utf-8"));
-    const chain = raw?.hooks?.preCommit?.chain;
+    const chain = raw?.chain ?? raw?.hooks?.preCommit?.chain;
     if (Array.isArray(chain)) return chain;
   } catch { /* malformed or missing */ }
   return [];
+}
+
+function warnLegacyConfig(filePath) {
+  if (warnedLegacyConfig.has(filePath)) return;
+  warnedLegacyConfig.add(filePath);
+  process.stderr.write(
+    "Plan Forge: plan-forge.json#hooks.preCommit is deprecated; run 'pforge update' to migrate it to plan-forge/precommit.json.\n",
+  );
 }
 
 /**

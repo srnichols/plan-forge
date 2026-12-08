@@ -152,17 +152,14 @@ describe.skipIf(skipMissingHook)("diff-classify precommit integration (requires 
     rmSync(RUNTIME_ROOT, { recursive: true, force: true });
   });
 
-  it("blocks the PreCommit chain on critical results", () => {
+  it("blocks the moved PreCommit chain on critical results", () => {
     const dir = makeSandboxDir();
-    const configPath = resolve(dir, "plan-forge.json");
+    const configPath = resolve(dir, "plan-forge", "precommit.json");
+    mkdirSync(resolve(dir, "plan-forge"), { recursive: true });
     writeFileSync(configPath, JSON.stringify({
-      hooks: {
-        preCommit: {
-          chain: [
-            { name: "diff-classify", type: "command", command: ".github/hooks/scripts/check-diff-classify.sh" },
-          ],
-        },
-      },
+      chain: [
+        { name: "diff-classify", type: "command", command: ".github/hooks/scripts/check-diff-classify.sh" },
+      ],
     }, null, 2));
 
     mockExecSync.mockReturnValue(JSON.stringify({
@@ -175,5 +172,22 @@ describe.skipIf(skipMissingHook)("diff-classify precommit integration (requires 
     expect(result.message).toContain("diff-classify blocked [critical]");
     expect(result.results).toHaveLength(1);
     expect(result.results[0].name).toBe("diff-classify");
+  });
+
+  it("keeps one legacy plan-forge.json fallback case", () => {
+    const dir = makeSandboxDir();
+    const configPath = resolve(dir, "legacy-plan-forge.json");
+    writeFileSync(configPath, JSON.stringify({
+      hooks: {
+        preCommit: {
+          chain: [
+            { name: "diff-classify", type: "command", command: ".github/hooks/scripts/check-diff-classify.sh" },
+          ],
+        },
+      },
+    }));
+    mockExecSync.mockReturnValue(JSON.stringify({ blocked: false }));
+
+    expect(runPreCommitChain({ cwd: dir, configPath }).blocked).toBe(false);
   });
 });

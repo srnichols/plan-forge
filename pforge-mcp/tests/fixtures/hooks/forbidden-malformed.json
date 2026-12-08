@@ -1,0 +1,10 @@
+{
+  "name": "malformed JSON payload",
+  "rawInput": "{\"cwd\":\"{{CWD}}\",\"toolName\":\"apply_patch\"",
+  "expected": {
+    "toolName": "",
+    "filePaths": [],
+    "decision": "allow",
+    "warning": true
+  }
+}

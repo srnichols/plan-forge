@@ -561,6 +561,12 @@ else
     WARN=$((WARN+1))
 fi
 
+if [[ -f "$PROJECT_PATH/.mcp.json" ]]; then
+    printf '  INFO  .mcp.json: present (Copilot MCP configuration)\n'
+else
+    printf '  INFO  .mcp.json: not present (run setup.sh to add)\n'
+fi
+
 # Dashboard (served by MCP server on :3100/dashboard)
 if [[ -f "$PROJECT_PATH/pforge-mcp/dashboard/index.html" ]]; then
     green "  PASS  Dashboard: pforge-mcp/dashboard/ found"

@@ -139,6 +139,16 @@ function Add-Utf8Content([string]$Path, [string]$Value) {
     [System.IO.File]::AppendAllText($full, $Value + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding $false))
 }
 
+function Initialize-RootMcpJson([string]$ProjectRoot, [string]$MigratorPath) {
+    $output = @(& node $MigratorPath --project $ProjectRoot --root-mcp-only 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not initialize .mcp.json: $($output -join ' ')"
+    }
+    foreach ($line in $output) {
+        if ($line) { Write-Host "  $line" -ForegroundColor Green }
+    }
+}
+
 # Runs `npm install` for a package and says what happened. A native command's non-zero exit does not throw, so
 # the try/catch this replaces reported every failed install as complete (#420). The status is read from
 # $LASTEXITCODE, and the end of npm's own output says why it failed. Under 'Stop', Windows PowerShell 5.1 turns
@@ -1932,6 +1942,11 @@ if (Test-Path $mcpSrcDir) {
         }
         Write-Utf8File $vscodeMcp ($mcpEntry | ConvertTo-Json -Depth 10)
         Write-Host "  CREATE .vscode/mcp.json (plan-forge MCP server)" -ForegroundColor Green
+    }
+
+    $mcpRootMigrator = Join-Path $mcpDstDir "migrate-forge-config.mjs"
+    if (Test-Path $mcpRootMigrator) {
+        Initialize-RootMcpJson $ProjectPath $mcpRootMigrator
     }
 
     # Generate .claude/mcp.json for Claude MCP integration (if -Agent claude)

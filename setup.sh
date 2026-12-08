@@ -95,6 +95,11 @@ copy_with_create() {
     return 0
 }
 
+pf_initialize_root_mcp() {
+    local project_root="$1" migrator="$2"
+    node "$migrator" --project "$project_root" --root-mcp-only
+}
+
 # Lists, NUL-separated, the files of a runtime package (pforge-mcp, pforge-master, pforge-sdk) that setup
 # copies. Directories named node_modules, .forge or coverage below the package stay behind, installed
 # dependencies, run state and coverage output, and find does not walk them. The filter used to be
@@ -1762,6 +1767,12 @@ JSEOF
         else
             yellow "  NOTE  add 'forge-master-chat' server to .vscode/mcp.json manually (node not found)"
         fi
+    fi
+
+    # Generate the workspace-root .mcp.json without rewriting .vscode/mcp.json.
+    MCP_ROOT_MIGRATOR="$MCP_DST_DIR/migrate-forge-config.mjs"
+    if [[ -f "$MCP_ROOT_MIGRATOR" ]]; then
+        pf_initialize_root_mcp "$PROJECT_PATH" "$MCP_ROOT_MIGRATOR"
     fi
 
     # Generate .claude/mcp.json for Claude MCP integration (if --agent claude)

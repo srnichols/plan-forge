@@ -1,0 +1,16 @@
+{
+  "name": "Local editFiles with a top-level filePath",
+  "payload": {
+    "hook_event_name": "PreToolUse",
+    "cwd": "{{CWD}}",
+    "tool_name": "editFiles",
+    "filePath": "secret.txt"
+  },
+  "expected": {
+    "toolName": "editFiles",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

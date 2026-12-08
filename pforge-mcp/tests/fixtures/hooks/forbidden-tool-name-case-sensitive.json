@@ -1,0 +1,15 @@
+{
+  "name": "tool names are case-sensitive",
+  "payload": {
+    "cwd": "{{CWD}}",
+    "toolName": "APPLY_PATCH",
+    "toolArgs": "*** Begin Patch\n*** Add File: secret.txt\n+fixture\n*** End Patch"
+  },
+  "expected": {
+    "toolName": "APPLY_PATCH",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "allow"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "VS Code compatible JSON-string input",
+  "payload": {
+    "hook_event_name": "PreToolUse",
+    "cwd": "{{CWD}}",
+    "tool_name": "Write",
+    "tool_input": "{\"file_path\":\"secret.txt\",\"content\":\"fixture\"}"
+  },
+  "expected": {
+    "toolName": "Write",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

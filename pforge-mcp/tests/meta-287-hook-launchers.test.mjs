@@ -39,7 +39,11 @@ const hasTemplate = existsSync(join(TEMPLATE_HOOKS, "plan-forge.json"));
 
 function commandEntries(cfg) {
   const entries = LIFECYCLE_EVENTS.flatMap((ev) => (cfg.hooks[ev] || []).map((entry) => ({ ev, entry, lifecycle: true })));
-  for (const entry of cfg.hooks.preCommit?.chain || []) {
+  const precommitPath = join(TEMPLATE_HOOKS, "plan-forge", "precommit.json");
+  const precommit = existsSync(precommitPath)
+    ? JSON.parse(readFileSync(precommitPath, "utf-8"))
+    : { chain: cfg.hooks.preCommit?.chain || [] };
+  for (const entry of precommit.chain || []) {
     if (entry.type === "command") entries.push({ ev: `preCommit:${entry.name}`, entry, lifecycle: false });
   }
   return entries;

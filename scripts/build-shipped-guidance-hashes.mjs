@@ -42,8 +42,8 @@ const CAT_FILE_MAX_BUFFER = 536_870_912; // 512 MiB
 const NEWLINE_BYTE = 0x0a;
 const MAX_MISSING_LISTED = 20;
 
-/** Development-only plan material never ships to projects. */
-const DEV_ONLY = /^docs\/plans\/(Phase-|PHASE-|archive\/|cleanup-findings\/|testbed-)/;
+/** Development-only plan material excluded from release archives. */
+const DEV_ONLY = /^docs\/plans\/(?:Phase-|PHASE-|archive\/|cleanup-findings\/|testbed-|(?:DEPLOYMENT-ROADMAP|PROJECT-PRINCIPLES)\.md$)/;
 
 function git(args, opts = {}) {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, ...opts });

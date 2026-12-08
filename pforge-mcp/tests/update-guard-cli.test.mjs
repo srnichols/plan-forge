@@ -231,7 +231,9 @@ const BUILD_SCRIPT = join(REPO_ROOT, "scripts", "build-shipped-guidance-hashes.m
 // Development checkout only: projects get pforge-mcp/ without presets/ or scripts/.
 describe.skipIf(!existsSync(join(REPO_ROOT, "presets")) || !existsSync(BUILD_SCRIPT))("shipped guidance index", () => {
   it("covers every guidance file in the working tree (regenerate with node scripts/build-shipped-guidance-hashes.mjs)", async () => {
-    const { missingFromIndex } = await import(pathToFileURL(BUILD_SCRIPT).href);
+    const { missingFromIndex, workingTreeHashes } = await import(pathToFileURL(BUILD_SCRIPT).href);
     expect(missingFromIndex()).toEqual([]);
+    expect([...workingTreeHashes().keys()]).not.toContain("docs/plans/PROJECT-PRINCIPLES.md");
+    expect([...workingTreeHashes().keys()]).not.toContain("docs/plans/DEPLOYMENT-ROADMAP.md");
   });
 });

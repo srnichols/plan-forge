@@ -15,6 +15,15 @@ export const CLI_SCHEMA = {
     smith: { description: "Diagnose environment + setup health", args: [], flags: {}, examples: ["pforge smith"] },
     check: { description: "Validate setup files", args: [], flags: {}, examples: ["pforge check"] },
     status: { description: "Show phase status from roadmap", args: [], flags: {}, examples: ["pforge status"] },
+    cost: {
+      description: "Print actual model cost and the bounded outcome scorecard from recent run artifacts",
+      args: [],
+      flags: {
+        "--scorecard": { type: "boolean", description: "Print only the outcome scorecard" },
+        "--runs": { type: "number", description: "Recent run directories to include (default: 20, max: 100)" },
+      },
+      examples: ["pforge cost", "pforge cost --scorecard", "pforge cost --scorecard --runs 50"],
+    },
     sweep: { description: "Scan for TODO/FIXME markers", args: [], flags: {}, examples: ["pforge sweep"] },
     "new-phase": {
       description: "Create a new phase plan + roadmap entry",

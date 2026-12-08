@@ -307,6 +307,7 @@ function Show-Help {
     Write-Host "                      Flags: --quorum[=<preset>] or --models m1,m2 (multi-model review, also of source files), --mode plan|file"
     Write-Host "  diagnose <file>   Multi-model bug investigation — root causes and fixes. Flags: --models m1,m2, --quorum=<preset>"
     Write-Host "  run-plan <plan>   Execute a hardened plan — spawn CLI workers, validate at every boundary, track tokens"
+    Write-Host "  cost              Print token cost and verified-outcome scorecard. Flags: --scorecard, --runs <n>"
     Write-Host "  version-bump <v>  Update version across all files (VERSION, package.json, docs, README)"
     Write-Host "  pending           List, diff, apply or discard guidance updates pforge update saved instead of overwriting your edits"
     Write-Host "  smith             Inspect your forge — environment, VS Code config, setup health, and common problems"
@@ -5450,6 +5451,58 @@ function Invoke-QuorumAnalyze {
     }
 }
 
+# ─── Command: cost ────────────────────────────────────────────────────
+function Invoke-Cost {
+    $scorecardOnly = $false
+    $runs = 20
+    for ($i = 0; $i -lt $Arguments.Count; $i++) {
+        $argument = $Arguments[$i]
+        if ($argument -eq '--scorecard') {
+            $scorecardOnly = $true
+            continue
+        }
+        if ($argument -eq '--runs') {
+            if (($i + 1) -ge $Arguments.Count) {
+                Write-Host "ERROR: --runs requires a value." -ForegroundColor Red
+                exit 1
+            }
+            $runs = $Arguments[++$i]
+            continue
+        }
+        if ($argument.StartsWith('--runs=')) {
+            $runs = $argument.Substring(7)
+            continue
+        }
+        Write-Host "ERROR: Unknown cost option '$argument'." -ForegroundColor Red
+        Write-Host "Usage: pforge cost [--scorecard] [--runs <n>]" -ForegroundColor Yellow
+        exit 1
+    }
+
+    $costScript = @'
+import { getCostReport } from "./pforge-mcp/orchestrator/forge-io.mjs";
+import { buildRunScorecard } from "./pforge-mcp/cost-service.mjs";
+const [cwd, scorecardFlag, runLimit] = process.argv.slice(1);
+const parsedRuns = Number(runLimit);
+if (!Number.isInteger(parsedRuns) || parsedRuns < 1 || parsedRuns > 100) {
+  process.stderr.write("ERROR: --runs must be an integer from 1 to 100.\n");
+  process.exit(1);
+}
+const scorecard = buildRunScorecard({ cwd, maxRuns: parsedRuns });
+const report = getCostReport(cwd);
+const output = scorecardFlag.toLowerCase() === "true"
+  ? scorecard
+  : { ...report, scorecard };
+process.stdout.write(JSON.stringify(output, null, 2) + "\n");
+'@
+    Push-Location $RepoRoot
+    try {
+        & node --input-type=module -e $costScript $RepoRoot "$scorecardOnly" "$runs"
+    } finally {
+        Pop-Location
+    }
+    exit $LASTEXITCODE
+}
+
 # ─── Command: health-trend ─────────────────────────────────────────────
 function Invoke-HealthTrend {
     $days = 30
@@ -8307,6 +8360,7 @@ switch ($Command) {
     'analyze'      { Invoke-Analyze }
     'diagnose'     { Invoke-Diagnose }
     'run-plan'     { Invoke-RunPlan }
+    'cost'         { Invoke-Cost }
     'org-rules'    { Invoke-OrgRules }
     'drift'        { Invoke-Drift }
     'incident'     { Invoke-Incident }

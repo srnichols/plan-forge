@@ -5,8 +5,8 @@
 // Orchestrator and scanners re-export / import from here; this is the
 // single source of truth for every $-denominated value in pforge.
 
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   scoreSliceComplexity,
   loadModelPerformance,
@@ -24,6 +24,10 @@ import { quotaCacheGet, compareSliceEstimate } from "./foundry-quota.mjs";
 const VALID_COST_SOURCE_LABELS = new Set(COST_SOURCES);
 const COPILOT_PRICING_PATH = new URL("./copilot-pricing.json", import.meta.url);
 const TOKENS_PER_MILLION = 1_000_000;
+export const DEFAULT_RUN_SCORECARD_RUNS = 20;
+export const MAX_RUN_SCORECARD_RUNS = 100;
+const SCORECARD_MAX_ROWS = 10;
+const SCORECARD_RATE_PRECISION = 1_000_000;
 const MODEL_VERSION_SUFFIX = /-\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_AZURE_ROUTER_PRICING = Object.freeze({
   inputFeePerMTokens: null,
@@ -1215,6 +1219,255 @@ export function priceRun(sliceResults) {
     total_tokens_out: totalOut,
     by_model: byModel,
     by_slice: bySlice,
+  };
+}
+
+function _scorecardRunLimit(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_RUN_SCORECARD_RUNS;
+  return Math.min(Math.floor(parsed), MAX_RUN_SCORECARD_RUNS);
+}
+
+function _scorecardReadJson(path) {
+  try {
+    return { value: JSON.parse(readFileSync(path, "utf8")), failed: false };
+  } catch {
+    return { value: null, failed: true };
+  }
+}
+
+function _scorecardSliceKey(slice, fallback) {
+  return String(slice?.number ?? slice?.sliceId ?? slice?.id ?? fallback);
+}
+
+function _scorecardSliceIsValid(slice) {
+  return Boolean(slice && typeof slice === "object" && ["passed", "failed", "skipped"].includes(slice.status));
+}
+
+function _scorecardSliceArtifactNames(entries) {
+  return entries.filter(
+    (entry) => entry.startsWith("slice-") &&
+      entry.endsWith(".json") &&
+      !entry.endsWith("-quorum.json"),
+  );
+}
+
+function _scorecardReadSliceArtifacts(runDir, entries, bySlice) {
+  let failed = false;
+  for (const name of _scorecardSliceArtifactNames(entries)) {
+    const read = _scorecardReadJson(join(runDir, name));
+    if (read.failed) {
+      failed = true;
+      continue;
+    }
+    if (!_scorecardSliceIsValid(read.value)) continue;
+    bySlice.set(_scorecardSliceKey(read.value, name), read.value);
+  }
+  return failed;
+}
+
+function _scorecardMergeSummarySlices(runDir, bySlice) {
+  const summary = _scorecardReadJson(join(runDir, "summary.json"));
+  if (summary.failed) return bySlice.size === 0;
+  if (!Array.isArray(summary.value?.sliceResults)) return false;
+  for (const slice of summary.value.sliceResults) {
+    if (!_scorecardSliceIsValid(slice)) continue;
+    const key = _scorecardSliceKey(slice, `summary-${bySlice.size}`);
+    if (!bySlice.has(key)) bySlice.set(key, slice);
+  }
+  return false;
+}
+
+function _scorecardReadRunSlices(runDir) {
+  try {
+    const entries = readdirSync(runDir);
+    const bySlice = new Map();
+    const artifactsFailed = _scorecardReadSliceArtifacts(runDir, entries, bySlice);
+    const summaryFailed = _scorecardMergeSummarySlices(runDir, bySlice);
+    return { slices: [...bySlice.values()], failed: artifactsFailed || summaryFailed };
+  } catch {
+    return { slices: [], failed: true };
+  }
+}
+
+function _scorecardRunDirs(cwd, maxRuns) {
+  const runsDir = resolve(cwd, ".forge", "runs");
+  if (!existsSync(runsDir)) return [];
+  try {
+    return readdirSync(runsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort((left, right) => left < right ? 1 : left > right ? -1 : 0)
+      .slice(0, maxRuns)
+      .map((name) => join(runsDir, name));
+  } catch {
+    return [];
+  }
+}
+
+function _scorecardFiniteNumber(value, fallback = 0) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function _scorecardAttempts(slice) {
+  return Math.max(1, Math.floor(_scorecardFiniteNumber(slice?.attempts, 1)));
+}
+
+function _scorecardEscalated(slice) {
+  return Boolean(
+    slice?.escalatedModel ||
+    slice?.routing?.source === "escalation",
+  );
+}
+
+function _scorecardFinalGateFailed(slice) {
+  return slice?.gateStatus === "failed" ||
+    Boolean(slice?.failedCommand) ||
+    /validation gate failed/i.test(String(slice?.statusReason || ""));
+}
+
+function _scorecardGateFailures(slice, attempts) {
+  const explicit = _scorecardFiniteNumber(slice?.gateFailures, -1);
+  if (explicit >= 0) return Math.max(0, Math.floor(explicit));
+  if (_scorecardFinalGateFailed(slice)) return 1;
+  return slice?.status === "passed" && attempts > 1 ? attempts - 1 : 0;
+}
+
+function _scorecardModel(slice) {
+  return String(slice?.model || slice?.tokens?.model || "unknown");
+}
+
+function _scorecardWorker(slice) {
+  return String(slice?.worker || slice?.tokens?.worker || "unknown");
+}
+
+function _scorecardCost(slice) {
+  return _scorecardFiniteNumber(
+    slice?.cost_usd,
+    _scorecardFiniteNumber(slice?.cost?.cost_usd, 0),
+  );
+}
+
+function _newScorecardGroup(model, worker) {
+  return {
+    model,
+    worker,
+    slicesAttempted: 0,
+    accepted: 0,
+    firstPassAccepted: 0,
+    retriesForAccepted: 0,
+    gateFailures: 0,
+    attempts: 0,
+    acceptedCost: 0,
+    acceptedDurations: [],
+  };
+}
+
+function _accumulateScorecardSlice(group, slice) {
+  if (slice.status === "skipped") return;
+  const attempts = _scorecardAttempts(slice);
+  const accepted = slice.status === "passed";
+  group.slicesAttempted += 1;
+  group.attempts += attempts;
+  group.gateFailures += _scorecardGateFailures(slice, attempts);
+  if (!accepted) return;
+  group.accepted += 1;
+  if (attempts === 1 && !_scorecardEscalated(slice)) group.firstPassAccepted += 1;
+  group.retriesForAccepted += attempts - 1;
+  group.acceptedCost += _scorecardCost(slice);
+  const duration = _scorecardFiniteNumber(
+    slice?.duration,
+    _scorecardFiniteNumber(slice?.duration_ms, -1),
+  );
+  if (duration >= 0) group.acceptedDurations.push(duration);
+}
+
+function _scorecardMedian(values) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle];
+  return (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function _scorecardRatio(numerator, denominator) {
+  return denominator > 0
+    ? Math.round((numerator / denominator) * SCORECARD_RATE_PRECISION) / SCORECARD_RATE_PRECISION
+    : null;
+}
+
+function _scorecardRow(group) {
+  return {
+    model: group.model,
+    worker: group.worker,
+    slicesAttempted: group.slicesAttempted,
+    accepted: group.accepted,
+    firstPass: _scorecardRatio(group.firstPassAccepted, group.accepted),
+    retriesPerAccepted: _scorecardRatio(group.retriesForAccepted, group.accepted),
+    gateFailRate: _scorecardRatio(group.gateFailures, group.attempts),
+    costPerAccepted: group.accepted > 0 ? roundUsd(group.acceptedCost / group.accepted) : null,
+    medianDurationMs: _scorecardMedian(group.acceptedDurations),
+  };
+}
+
+function _scorecardRowOrder(left, right) {
+  if (left.model !== right.model) return left.model < right.model ? -1 : 1;
+  if (left.worker === right.worker) return 0;
+  return left.worker < right.worker ? -1 : 1;
+}
+
+function _scorecardMessage({ runsScanned, rows, totalRows, failedRuns, totalSlices }) {
+  if (runsScanned === 0 || totalSlices === 0) {
+    return "No run slice data found in .forge/runs. Run a plan to populate the scorecard.";
+  }
+  const base = `Scorecard covers ${totalSlices} attempted slice(s) across ${runsScanned} recent run(s).`;
+  if (totalRows > SCORECARD_MAX_ROWS) {
+    return `${base} Showing ${rows.length} of ${totalRows} model/worker rows; additional rows truncated.`;
+  }
+  if (failedRuns > 0) {
+    return `${base} Skipped ${failedRuns} run(s) with unreadable slice artifacts.`;
+  }
+  return base;
+}
+
+/**
+ * Build bounded outcome economics from recent run artifacts.
+ * Accepted slices are passed slices; all reported cost is sourced from the
+ * persisted slice cost rather than recalculated here.
+ */
+export function buildRunScorecard({ cwd = process.cwd(), maxRuns = DEFAULT_RUN_SCORECARD_RUNS } = {}) {
+  const runLimit = _scorecardRunLimit(maxRuns);
+  const runDirs = _scorecardRunDirs(cwd, runLimit);
+  const groups = new Map();
+  let failedRuns = 0;
+  let totalSlices = 0;
+  for (const runDir of runDirs) {
+    const { slices, failed } = _scorecardReadRunSlices(runDir);
+    if (failed && slices.length === 0) failedRuns += 1;
+    for (const slice of slices) {
+      if (slice.status === "skipped") continue;
+      totalSlices += 1;
+      const model = _scorecardModel(slice);
+      const worker = _scorecardWorker(slice);
+      const key = `${model}\u0000${worker}`;
+      if (!groups.has(key)) groups.set(key, _newScorecardGroup(model, worker));
+      _accumulateScorecardSlice(groups.get(key), slice);
+    }
+  }
+  const allRows = [...groups.values()].map(_scorecardRow).sort(_scorecardRowOrder);
+  const rows = allRows.slice(0, SCORECARD_MAX_ROWS);
+  return {
+    runsScanned: runDirs.length,
+    rows,
+    totalRows: allRows.length,
+    truncated: allRows.length > rows.length,
+    message: _scorecardMessage({
+      runsScanned: runDirs.length,
+      rows,
+      totalRows: allRows.length,
+      failedRuns,
+      totalSlices,
+    }),
   };
 }
 

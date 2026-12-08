@@ -238,11 +238,12 @@ export const TOOLS = [
   },
   {
     name: "forge_cost_report",
-    description: "Cost tracking report — shows total spend, per-model breakdown, and monthly aggregation from .forge/cost-history.json. Includes token counts, run history, Copilot AI-credit token pricing for gh-copilot, and forge_model_stats (success rate per model from model-performance.json).",
+    description: "Cost tracking report — shows total spend, per-model breakdown, monthly aggregation, and a bounded outcome scorecard from recent run slice artifacts. The scorecard reports acceptance, first-pass rate, retry rate, gate failures, cost per accepted slice, and median duration. Includes token counts, run history, Copilot AI-credit pricing, and forge_model_stats.",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string", description: "Project directory (default: current)" },
+        runs: { type: "number", minimum: 1, maximum: 100, description: "Recent run directories to include in the scorecard (default: 20)" },
       },
     },
   },

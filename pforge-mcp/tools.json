@@ -1162,13 +1162,19 @@
   },
   {
     "name": "forge_cost_report",
-    "description": "Cost tracking report — shows total spend, per-model breakdown, and monthly aggregation from .forge/cost-history.json. Includes token counts, run history, Copilot AI-credit token pricing for gh-copilot, and forge_model_stats (success rate per model from model-performance.json).",
+    "description": "Cost tracking report — shows total spend, per-model breakdown, monthly aggregation, and a bounded outcome scorecard from recent run slice artifacts. The scorecard reports acceptance, first-pass rate, retry rate, gate failures, cost per accepted slice, and median duration. Includes token counts, run history, Copilot AI-credit pricing, and forge_model_stats.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "path": {
           "type": "string",
           "description": "Project directory (default: current)"
+        },
+        "runs": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Recent run directories to include in the scorecard (default: 20)"
         }
       }
     },
@@ -1188,13 +1194,16 @@
     "produces": [],
     "consumes": [
       ".forge/cost-history.json",
-      ".forge/model-performance.json"
+      ".forge/model-performance.json",
+      ".forge/runs/"
     ],
     "sideEffects": [],
     "errors": {},
-    "agentGuidance": "Use this for actual token and USD spend. gh-copilot runs are priced from copilot-pricing.json AI-credit token rates; claude-cli, codex-cli, and grok-cli remain flat subscription providers. Historical total_premium_requests may appear for back-compat but is not the current USD basis for gh-copilot.",
+    "agentGuidance": "Use this for actual token and USD spend plus cost per verified accepted slice. gh-copilot runs are priced from copilot-pricing.json AI-credit token rates; claude-cli, codex-cli, and grok-cli remain flat subscription providers. The scorecard is capped at 10 deterministic model/worker rows and reports an explicit empty state.",
     "example": {
-      "input": {},
+      "input": {
+        "runs": 20
+      },
       "output": {
         "runs": 5,
         "total_cost_usd": 1.23,
@@ -1207,6 +1216,25 @@
             "success_rate": 0.9,
             "avg_cost_usd": 0.05
           }
+        },
+        "scorecard": {
+          "runsScanned": 20,
+          "rows": [
+            {
+              "model": "claude-sonnet-5.5",
+              "worker": "gh-copilot",
+              "slicesAttempted": 10,
+              "accepted": 9,
+              "firstPass": 0.778,
+              "retriesPerAccepted": 0.333,
+              "gateFailRate": 0.2,
+              "costPerAccepted": 0.13,
+              "medianDurationMs": 65000
+            }
+          ],
+          "totalRows": 1,
+          "truncated": false,
+          "message": "Scorecard covers 10 attempted slices across 5 recent runs."
         }
       }
     }

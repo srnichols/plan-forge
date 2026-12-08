@@ -2391,14 +2391,18 @@ const REGISTRY_TO_BYOK_TYPE = {
  *
  * @returns {Promise<{ handled: boolean, result?: object }>}
  */
-async function _tryByokSdkRoute({ apiProvider, prompt, model, cwd, forbiddenPaths }) {
+async function _tryByokSdkRoute({
+  apiProvider, prompt, model, cwd, forbiddenPaths, toolsDeny, networkAllowed,
+  networkEnforce, unknownKinds, eventBus,
+}) {
   const byokType = REGISTRY_TO_BYOK_TYPE[apiProvider.name];
   if (!byokType) return { handled: false };
 
   try {
     const { runSdkSession } = await import("./sdk-worker.mjs");
     const result = await runSdkSession({
-      prompt, model, cwd, forbiddenPaths,
+      prompt, model, cwd, forbiddenPaths, toolsDeny, networkAllowed, networkEnforce,
+      unknownKinds, eventBus,
       // Env var NAME only — the SDK re-reads the value at call time so the key
       // is never carried through this config object (meta-bug #268).
       provider: { type: byokType, envKey: apiProvider.envKey },
@@ -2425,10 +2429,19 @@ async function _tryByokSdkRoute({ apiProvider, prompt, model, cwd, forbiddenPath
  *
  * @returns {Promise<{ handled: boolean, result?: object }>}
  */
-async function _tryCopilotSdkRoute({ prompt, model, cwd, forbiddenPaths, timeout, session, autoTier }) {
+async function _tryCopilotSdkRoute({
+  prompt, model, cwd, forbiddenPaths, timeout, session, autoTier, toolsDeny,
+  networkAllowed, networkEnforce, unknownKinds, eventBus,
+}) {
   try {
     const { runSdkSession } = await import("./sdk-worker.mjs");
-    return { handled: true, result: await runSdkSession({ prompt, model, cwd, forbiddenPaths, timeout, session, autoTier }) };
+    return {
+      handled: true,
+      result: await runSdkSession({
+        prompt, model, cwd, forbiddenPaths, timeout, session, autoTier, toolsDeny,
+        networkAllowed, networkEnforce, unknownKinds, eventBus,
+      }),
+    };
   } catch (err) {
     if (!err.sdkError) throw err;
     console.error(`[sdk-worker] falling back to spawn: ${err.message}`);
@@ -2446,10 +2459,16 @@ function _sdkRouteModel(model, autoTier) {
   return autoTier ? "auto" : null;
 }
 
-async function _tryResolvedApiRoute({ apiProvider, prompt, model, cwd, forbiddenPaths, timeout, role, sdkPreferred }) {
+async function _tryResolvedApiRoute({
+  apiProvider, prompt, model, cwd, forbiddenPaths, timeout, role, sdkPreferred,
+  toolsDeny, networkAllowed, networkEnforce, unknownKinds, eventBus,
+}) {
   if (!apiProvider) return { handled: false };
   if (sdkPreferred) {
-    const sdk = await _tryByokSdkRoute({ apiProvider, prompt, model, cwd, forbiddenPaths });
+    const sdk = await _tryByokSdkRoute({
+      apiProvider, prompt, model, cwd, forbiddenPaths, toolsDeny, networkAllowed,
+      networkEnforce, unknownKinds, eventBus,
+    });
     if (sdk.handled) {
       _enforceApiRoleGuard(apiProvider, role, model);
       return { handled: true, result: sdk.result };
@@ -2468,6 +2487,10 @@ const SPAWN_OPTION_DEFAULTS = Object.freeze({
   eventBus: null,
   extraEnv: null,
   forbiddenPaths: [],
+  toolsDeny: [],
+  networkAllowed: [],
+  networkEnforce: false,
+  unknownKinds: "reject",
   session: null,
   autoTier: null,
 });
@@ -2483,19 +2506,27 @@ function _spawnOptionsWithDefaults(options) {
 
 async function _spawnWorkerAsync(rawPrompt, options = {}) {
   const {
-    model, cwd, timeout, worker, runPlanActive, role, eventBus, extraEnv, forbiddenPaths, session, autoTier,
+    model, cwd, timeout, worker, runPlanActive, role, eventBus, extraEnv,
+    forbiddenPaths, toolsDeny, networkAllowed, networkEnforce, unknownKinds,
+    session, autoTier,
   } = _spawnOptionsWithDefaults(options);
 
   const prompt = session?.resume ? RESUMED_SESSION_PREAMBLE + rawPrompt : rawPrompt;
   const { apiProvider, forcedWorker } = _resolveApiProviderForRouting(model, worker, { cwd, role });
   const sdkPreferred = loadCopilotSdkPreference(cwd) === "prefer";
 
-  const apiRoute = await _tryResolvedApiRoute({ apiProvider, prompt, model, cwd, forbiddenPaths, timeout, role, sdkPreferred });
+  const apiRoute = await _tryResolvedApiRoute({
+    apiProvider, prompt, model, cwd, forbiddenPaths, timeout, role, sdkPreferred,
+    toolsDeny, networkAllowed, networkEnforce, unknownKinds, eventBus,
+  });
   if (apiRoute.handled) return apiRoute.result;
 
   const sdkModel = !worker && !forcedWorker && sdkPreferred ? _sdkRouteModel(model, autoTier) : null;
   if (sdkModel) {
-    const sdk = await _tryCopilotSdkRoute({ prompt, model: sdkModel, cwd, forbiddenPaths, timeout, session, autoTier });
+    const sdk = await _tryCopilotSdkRoute({
+      prompt, model: sdkModel, cwd, forbiddenPaths, timeout, session, autoTier,
+      toolsDeny, networkAllowed, networkEnforce, unknownKinds, eventBus,
+    });
     if (sdk.handled) return sdk.result;
   }
 

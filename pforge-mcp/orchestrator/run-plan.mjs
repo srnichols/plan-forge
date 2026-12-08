@@ -473,7 +473,8 @@ function _handlePassedSliceResult(result, slice, ctx) {
 async function _runPlanSliceCallback(slice, ctx) {
   const { cwd, artifactCwd, dryRunWorker, effectiveModel, modelRouting, mode, runDir, maxRetries,
     memoryEnabled, projectName, planPath, quorumConfig, escalationChain, eventBus,
-    worker, _dispatchSlice, _pollPullRequest, planMeta, planContext } = ctx;
+    worker, _dispatchSlice, _pollPullRequest, planMeta, planContext, forbiddenPaths,
+    permissionUnknownKinds } = ctx;
   // Bug #123: capture HEAD before the slice so we can deterministically
   // detect commits made by the worker itself (gh-copilot, claude CLI).
   let startSha = null;
@@ -500,6 +501,8 @@ async function _runPlanSliceCallback(slice, ctx) {
     networkAllowed: planMeta?.networkAllowed ?? null,
     networkEnforce: planMeta?.networkEnforce ?? false,
     toolsDeny: planMeta?.toolsDeny ?? null,
+    forbiddenPaths,
+    unknownKinds: permissionUnknownKinds,
   });
   if (result.status === "passed") {
     _handlePassedSliceResult(result, slice, { cwd, mode, eventBus, startSha, preSliceState, runDir });
@@ -512,6 +515,16 @@ async function _runPlanSliceCallback(slice, ctx) {
     }
   }
   return result;
+}
+
+function _extractForbiddenPathHints(entries) {
+  const paths = [];
+  for (const entry of entries || []) {
+    for (const match of String(entry).matchAll(/`([^`]+)`/g)) {
+      if (!paths.includes(match[1])) paths.push(match[1]);
+    }
+  }
+  return paths;
 }
 
 async function _runDlqBootDrain(anvilDlqDrain, cwd) {
@@ -1447,6 +1460,7 @@ export async function runPlan(planPath, options = {}) {
 
   // Parse plan
   const plan = parsePlan(planPath, cwd);
+  const forbiddenPaths = _extractForbiddenPathHints(plan.scopeContract.forbidden);
 
   // Bug #127: Precedence: options.model > frontmatter model: > .forge.json default > null
   const { effectiveModel, modelSource } = _resolveEffectiveModel(model, plan, modelRouting);
@@ -1525,6 +1539,7 @@ export async function runPlan(planPath, options = {}) {
   // Execute slices
   const maxRetries = loadMaxRetries(cwd);
   const escalationChain = _loadAvailableEscalationChain(cwd, eventBus);
+  const permissionUnknownKinds = loadPermissionUnknownKinds(cwd);
 
   // Phase CRUCIBLE-02 Slice 02.1 — pre-compute complexity for every slice
   _precomputeSliceComplexity(plan, cwd);
@@ -1547,6 +1562,8 @@ export async function runPlan(planPath, options = {}) {
       memoryEnabled, projectName, planPath, quorumConfig, escalationChain, eventBus,
       worker, _dispatchSlice, _pollPullRequest, planMeta: plan.meta,
       planContext: buildPlanContext({ plan, planPath, cwd }),
+      forbiddenPaths,
+      permissionUnknownKinds,
     },
   });
 
@@ -1597,6 +1614,16 @@ export function loadModelRouting(cwd) {
     // Invalid JSON or missing file — use defaults
   }
   return { default: DEFAULT_ROUTING_MODEL };
+}
+
+export function loadPermissionUnknownKinds(cwd) {
+  const configPath = resolve(cwd, ".forge.json");
+  try {
+    const config = JSON.parse(readFileSync(configPath, "utf-8"));
+    return config?.permissions?.unknownKinds === "approve" ? "approve" : "reject";
+  } catch {
+    return "reject";
+  }
 }
 
 /**
@@ -2517,7 +2544,11 @@ function _executeSliceRecordQuorumHistory({ sliceResult, slice, quorumConfig, us
   } catch { /* non-fatal */ }
 }
 
-async function _executeSliceDispatchWorkerForAttempt({ mode, worker, slice, cwd, _dispatchSlice, _pollPullRequest, sliceInstructions, currentModel, networkAllowed, networkEnforce, runDir, eventBus, workerSession = null }) {
+async function _executeSliceDispatchWorkerForAttempt({
+  mode, worker, slice, cwd, _dispatchSlice, _pollPullRequest, sliceInstructions,
+  currentModel, networkAllowed, networkEnforce, toolsDeny, forbiddenPaths,
+  unknownKinds, runDir, eventBus, workerSession = null,
+}) {
   if (mode === "assisted") {
     return {
       workerResult: {
@@ -2541,6 +2572,11 @@ async function _executeSliceDispatchWorkerForAttempt({ mode, worker, slice, cwd,
       timeout: resolveWorkerTimeoutMs({ sliceOverride: slice.workerTimeoutMs }),
       eventBus, extraEnv: proxyEnv, session: workerSession,
       autoTier: _autoTierForAttempt({ currentModel, slice, cwd }),
+      toolsDeny,
+      forbiddenPaths,
+      networkAllowed,
+      networkEnforce,
+      unknownKinds,
     });
     return { workerResult, copilotDispatchData: null };
   } finally {
@@ -2622,6 +2658,7 @@ async function _executeSliceAttemptLoop(ctx) {
     eventBus, useQuorum, quorumResult, memoryEnabled, projectName, planName,
     autoSkillContextBlock, teardownGuardConfig, escalationChain,
     startTime, sliceStartHead, finalizeSliceResult, planContext,
+    toolsDeny, forbiddenPaths, unknownKinds,
   } = ctx;
   let attempt = 0;
   let workerResult = null;
@@ -2648,6 +2685,7 @@ async function _executeSliceAttemptLoop(ctx) {
         mode, worker, slice, cwd, _dispatchSlice, _pollPullRequest,
         sliceInstructions, currentModel, networkAllowed, networkEnforce, runDir, eventBus,
         workerSession: workerSessions.forAttempt(attempt),
+        toolsDeny, forbiddenPaths, unknownKinds,
       });
       workerResult = dispatched.workerResult;
       workerSessions.record(workerResult);
@@ -2728,9 +2766,10 @@ async function executeSlice(slice, options) {
     networkAllowed = null,
     networkEnforce = false,
     toolsDeny = null,
+    forbiddenPaths,
+    unknownKinds,
     planContext,
   } = options;
-  void toolsDeny;
   const startTime = Date.now();
   const resolvedModel = resolveModel(model, modelRouting, slice);
 
@@ -2766,6 +2805,7 @@ async function executeSlice(slice, options) {
     eventBus, useQuorum, quorumResult, memoryEnabled, projectName, planName,
     autoSkillContextBlock, teardownGuardConfig, escalationChain,
     startTime, sliceStartHead, finalizeSliceResult, finalModel, planContext,
+    toolsDeny, forbiddenPaths, unknownKinds,
   });
   if (loopResult.earlyReturn) return loopResult.earlyReturn;
   const { workerResult, gateResult, attempt, currentModel, copilotDispatchData } = loopResult;

@@ -83,6 +83,30 @@ reached, the tool returns `{ ok: false, error: "FORGE_MASTER_UNAVAILABLE" }`.
 
 ## Event Types
 
+### `permission-decision`
+Emitted by an SDK-backed worker for every rejected permission request and for
+every `url` or `mcp` approval. Payloads contain identifiers only—never prompt
+content, URLs with paths or queries, command text, request bodies, or secrets.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `kind` | string | SDK request kind, such as `url`, `mcp`, `write`, or `shell`. |
+| `host` | string | Hostname only, present for `url`. |
+| `tool` | string | `server/tool` identifier, present for `mcp`. |
+| `verdict` | string | `approve` or `reject`. |
+| `reason` | string | Bounded policy explanation. |
+
+```json
+{
+  "type": "permission-decision",
+  "kind": "mcp",
+  "tool": "memory/search",
+  "verdict": "reject",
+  "reason": "MCP tool 'memory/search' is listed in tools.deny",
+  "security_risk": "high"
+}
+```
+
 ### `connected`
 Sent to client on connection. Includes event history replay.
 

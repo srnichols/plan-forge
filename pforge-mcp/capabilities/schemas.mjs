@@ -411,6 +411,18 @@ export const CONFIG_SCHEMA = {
         maxTests: { type: "number", default: 40, minimum: 1, description: "Most related test files run per slice." },
       },
     },
+    permissions: {
+      type: "object",
+      description: "Worker permission decisions for request kinds the SDK does not pre-classify.",
+      properties: {
+        unknownKinds: {
+          type: "string",
+          enum: ["reject", "approve"],
+          default: "reject",
+          description: "Default decision for unrecognised SDK permission request kinds. 'reject' is fail-closed; 'approve' is an explicit compatibility opt-in.",
+        },
+      },
+    },
     quorum: {
       type: "object",
       description: "Multi-model consensus configuration (v2.5; models refreshed 2026-09-30)",

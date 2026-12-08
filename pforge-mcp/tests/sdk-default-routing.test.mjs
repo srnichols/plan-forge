@@ -12,6 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadCopilotSdkPreference } from "../orchestrator/worker-spawn.mjs";
+import { loadPermissionUnknownKinds } from "../orchestrator/run-plan.mjs";
 import { runSdkSession } from "../orchestrator/sdk-worker.mjs";
 import { CONFIG_SCHEMA } from "../capabilities/schemas.mjs";
 
@@ -41,6 +42,16 @@ describe("routing.copilotSdk default", () => {
 
   it("the .forge.json schema documents the same default", () => {
     expect(CONFIG_SCHEMA.properties.routing.properties.copilotSdk.default).toBe("prefer");
+  });
+
+  it("rejects unknown SDK permission kinds by default", () => {
+    expect(CONFIG_SCHEMA.properties.permissions.properties.unknownKinds.default).toBe("reject");
+  });
+
+  it("loads the explicit unknown-kind policy with a fail-closed fallback", () => {
+    expect(loadPermissionUnknownKinds(project())).toBe("reject");
+    expect(loadPermissionUnknownKinds(project("{ not json"))).toBe("reject");
+    expect(loadPermissionUnknownKinds(project({ permissions: { unknownKinds: "approve" } }))).toBe("approve");
   });
 });
 

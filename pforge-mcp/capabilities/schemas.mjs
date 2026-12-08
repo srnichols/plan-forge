@@ -44,6 +44,41 @@ export const CLI_SCHEMA = {
       },
       examples: ["pforge eval export --run latest"],
     },
+    foundry: {
+      description: "Optional Microsoft Foundry observability registration and advisory evaluation commands",
+      subcommands: {
+        register: {
+          description: "Preview or apply an external-agent registration; defaults to dry-run",
+          args: [],
+          flags: {
+            "--dry-run": { type: "boolean", default: true, description: "Print the redacted request without sending it" },
+            "--apply": { type: "boolean", default: false, description: "Send the registration request" },
+          },
+          examples: [
+            "pforge foundry register",
+            "pforge foundry register --apply",
+          ],
+        },
+        eval: {
+          description: "Run an advisory evaluation over exported slice query/response rows",
+          args: [],
+          flags: {
+            "--run": { type: "string", default: "latest", description: "Plan Forge run directory id, or latest" },
+            "--include-content": {
+              type: "boolean",
+              default: false,
+              description: "Explicitly permit redacted query/response egress for quality evaluation",
+            },
+            "--fail-on-fail": { type: "boolean", default: false, description: "Return non-zero when a completed evaluation has failed rows" },
+          },
+          examples: [
+            "pforge foundry eval --run latest --include-content",
+            "pforge foundry eval --run latest --include-content --fail-on-fail",
+          ],
+        },
+      },
+      examples: ["pforge foundry register --dry-run"],
+    },
     cost: {
       description: "Print actual model cost and the bounded outcome scorecard from recent run artifacts",
       args: [],
@@ -531,6 +566,52 @@ export const CONFIG_SCHEMA = {
           type: "string",
           description: "Stable gen_ai.agent.id for external trace registration. Defaults at runtime to plan-forge/<projectName>.",
           default: "plan-forge/<projectName>",
+        },
+      },
+    },
+    foundry: {
+      type: "object",
+      description: "Optional Microsoft Foundry external-agent registration and evaluation. Disabled and offline by default.",
+      properties: {
+        enabled: {
+          type: "boolean",
+          default: false,
+          description: "Explicit opt-in for Foundry commands; false prevents every adapter request.",
+        },
+        projectEndpoint: {
+          type: "string",
+          format: "uri",
+          description: "Foundry project endpoint, for example https://RESOURCE.services.ai.azure.com/api/projects/PROJECT.",
+        },
+        agentName: {
+          type: "string",
+          description: "External-agent registration name; defaults from projectName when omitted.",
+        },
+        agentDescription: {
+          type: "string",
+          description: "Human-readable external-agent registration description.",
+        },
+        evaluationModel: {
+          type: "string",
+          description: "Azure OpenAI deployment used by the coherence evaluator. Environment fallbacks: FOUNDRY_EVALUATION_MODEL, AZURE_AI_MODEL_DEPLOYMENT_NAME.",
+        },
+        requestTimeoutMs: {
+          type: "number",
+          minimum: 1,
+          default: 30000,
+          description: "Per-request Foundry HTTP timeout.",
+        },
+        pollIntervalMs: {
+          type: "number",
+          minimum: 1,
+          default: 5000,
+          description: "Evaluation status polling interval.",
+        },
+        pollTimeoutMs: {
+          type: "number",
+          minimum: 1,
+          default: 600000,
+          description: "Maximum evaluation polling duration.",
         },
       },
     },

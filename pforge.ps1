@@ -309,6 +309,8 @@ function Show-Help {
     Write-Host "  run-plan <plan>   Execute a hardened plan — spawn CLI workers, validate at every boundary, track tokens"
     Write-Host "  cost              Print token cost and verified-outcome scorecard. Flags: --scorecard, --runs <n>"
     Write-Host "  eval export       Export offline Foundry-evaluation JSONL. Flags: --run, --out, --include-content"
+    Write-Host "  foundry register  Preview/apply an external-agent registration. Flags: --dry-run (default), --apply"
+    Write-Host "  foundry eval      Run an advisory stored-response evaluation. Flags: --run, --include-content, --fail-on-fail"
     Write-Host "  version-bump <v>  Update version across all files (VERSION, package.json, docs, README)"
     Write-Host "  pending           List, diff, apply or discard guidance updates pforge update saved instead of overwriting your edits"
     Write-Host "  smith             Inspect your forge — environment, VS Code config, setup health, and common problems"
@@ -5469,6 +5471,27 @@ function Invoke-Eval {
     exit $LASTEXITCODE
 }
 
+# ─── Command: foundry ─────────────────────────────────────────────────
+function Invoke-Foundry {
+    $subcommand = if ($Arguments.Count -gt 0) { $Arguments[0] } else { "" }
+    $foundryArgs = @($Arguments | Select-Object -Skip 1)
+    $module = switch ($subcommand) {
+        'register' { Join-Path $RepoRoot 'pforge-mcp/foundry/register.mjs' }
+        'eval'     { Join-Path $RepoRoot 'pforge-mcp/foundry/evals.mjs' }
+        default {
+            Write-Host "Usage: pforge foundry register [--dry-run|--apply] | eval --run <id|latest> --include-content [--fail-on-fail]" -ForegroundColor Yellow
+            exit 1
+        }
+    }
+    Push-Location $RepoRoot
+    try {
+        & node $module '--cwd' $RepoRoot @foundryArgs
+    } finally {
+        Pop-Location
+    }
+    exit $LASTEXITCODE
+}
+
 # ─── Command: cost ────────────────────────────────────────────────────
 function Invoke-Cost {
     $scorecardOnly = $false
@@ -8379,6 +8402,7 @@ switch ($Command) {
     'diagnose'     { Invoke-Diagnose }
     'run-plan'     { Invoke-RunPlan }
     'eval'         { Invoke-Eval }
+    'foundry'      { Invoke-Foundry }
     'cost'         { Invoke-Cost }
     'org-rules'    { Invoke-OrgRules }
     'drift'        { Invoke-Drift }

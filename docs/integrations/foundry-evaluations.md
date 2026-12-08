@@ -58,6 +58,99 @@ Run `pforge eval export --run <id>` without `--out` to print JSONL to stdout.
 Status text is written to stderr so stdout remains valid JSONL. `--out` must
 resolve inside the workspace.
 
+## Optional project adapter
+
+The `eval export` command is always offline. Separately, Plan Forge provides an
+opt-in adapter for Microsoft Foundry project operations:
+
+```json
+{
+  "foundry": {
+    "enabled": true,
+    "projectEndpoint": "https://RESOURCE.services.ai.azure.com/api/projects/PROJECT",
+    "evaluationModel": "gpt-5-mini"
+  },
+  "telemetry": {
+    "agentId": "plan-forge/my-project"
+  }
+}
+```
+
+The adapter is disabled by default. It is imported only by the Foundry CLI
+path, not by `server.mjs`, the orchestrator, or OpenTelemetry startup. It adds
+no required dependency: `@azure/identity` remains optional. Authentication uses
+`FOUNDRY_ACCESS_TOKEN` when set; otherwise it lazily asks
+`DefaultAzureCredential` for a token on the `https://ai.azure.com/.default`
+scope. Tokens are never copied into output, request previews, logs, or events.
+
+Register Plan Forge as an external agent after it is emitting OpenTelemetry to
+the Application Insights resource connected to the Foundry project:
+
+```bash
+# Dry-run is the default.
+pforge foundry register
+pforge foundry register --dry-run
+
+# The only registration mutation path.
+pforge foundry register --apply
+```
+
+The preview request uses the native v1 agent endpoint with:
+
+```json
+{
+  "description": "Plan Forge external agent for observability and evaluation.",
+  "definition": {
+    "kind": "external",
+    "otel_agent_id": "plan-forge/my-project"
+  }
+}
+```
+
+and `Foundry-Features: ExternalAgents=V1Preview`. Registration is
+metadata-only: Foundry does not host, proxy, or invoke Plan Forge. For traces
+to appear, the top-level `invoke_agent` span must emit the same
+`gen_ai.agent.id` as `definition.otel_agent_id`.
+
+Run an advisory evaluation against one completed Plan Forge run:
+
+```bash
+pforge foundry eval --run latest --include-content
+
+# Fail the command when a completed evaluation contains failed rows.
+pforge foundry eval --run latest --include-content --fail-on-fail
+```
+
+`--include-content` is the explicit egress decision. Without it, the command
+returns `Skipped`, sends no request, and does not read or assemble evaluation
+content. With it, Plan Forge calls the OpenAI-compatible evaluation endpoints
+with the redacted, truncated `query` and `response` rows from the Slice 12
+export. It creates a `builtin.coherence` evaluation, starts an inline JSONL
+run, polls to completion, and maps the per-row `pass` or `fail` labels.
+
+Foundry operation outcomes are distinct:
+
+| Status | Meaning | Default CLI exit |
+|---|---|---|
+| `DryRun` | Exact redacted request preview; no network call | 0 |
+| `Registered` | External-agent record created | 0 |
+| `Skipped` | No content flag or no rows; no egress | 0 |
+| `Completed` | Evaluation finished; quality findings remain advisory | 0 |
+| `Unavailable` | Configuration, authentication, timeout, HTTP, or service failure | 1 |
+
+`--fail-on-fail` is intentionally opt-in. A completed evaluation with failed
+rows still reports `Completed`, but that flag makes the CLI exit 1.
+
+Registration and traces can also support evaluation routes that do not invoke
+Plan Forge from Foundry:
+
+- scheduled trace evaluation by the registered `otel_agent_id`;
+- trace-derived reusable evaluation datasets;
+- preview skill or prompt optimization workflows that operate from verified
+  traces and a separate reviewed optimizer setup.
+
+These routes remain opt-in and are not Agent Optimizer automation.
+
 ## Foundry row shape
 
 Microsoft Foundry accepts stored separate input and output columns as `query`
@@ -145,6 +238,22 @@ Plan Forge intentionally does not orchestrate model training or tuning here.
 
 ## Verification references (2026-12-08)
 
+- [Register external agents for observability and evaluation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/register-external-agent)
+  — external-agent metadata, `gen_ai.agent.id` / `otel_agent_id` matching, and
+  trace/conversation evaluation routes; updated 2026-12-07.
+- [Microsoft Foundry REST API introduction](https://ai.azure.com/api-reference)
+  — `v1` native endpoints, Entra scope
+  `https://ai.azure.com/.default`, OpenAI-compatible route versioning, and
+  preview feature headers.
+- [Create an agent version](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/agents-create-agent-version-agents-create-agent-version-from-code)
+  — external-agent definition and preview header; updated 2026-11-13.
+- [Create an evaluation](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/evals-create-eval)
+  — evaluation schema and testing criteria; updated 2026-11-06.
+- [Create an evaluation run](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/evals-create-eval-run)
+  — asynchronous JSONL/file-content runs; updated 2026-11-13.
+- [Get an evaluation run](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/evals-get-eval-run)
+  and [list run output items](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/evals-get-eval-run-output-items)
+  — terminal status and per-row result shape.
 - [Evaluation dataset schema](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/evaluation-dataset-schema)
   — `query` / `response` and `messages` formats; page updated 2026-11-30.
 - [Evaluation datasets](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/evaluation-datasets)

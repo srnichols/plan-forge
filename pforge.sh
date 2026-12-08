@@ -211,6 +211,8 @@ COMMANDS:
   run-plan <plan>   Execute a hardened plan — spawn CLI workers, validate at every boundary, track tokens
   cost              Print token cost and verified-outcome scorecard. Flags: --scorecard, --runs <n>
   eval export       Export offline Foundry-evaluation JSONL. Flags: --run, --out, --include-content
+  foundry register  Preview/apply an external-agent registration. Flags: --dry-run (default), --apply
+  foundry eval      Run an advisory stored-response evaluation. Flags: --run, --include-content, --fail-on-fail
   org-rules export  Export org custom instructions from .github/instructions/ for GitHub org settings
   drift             Score codebase against architecture guardrail rules — track drift over time
   incident <desc>   Capture an incident — record description, severity, affected files, and optional resolvedAt for MTTR
@@ -5058,6 +5060,24 @@ cmd_eval() {
     )
 }
 
+# ─── Command: foundry ──────────────────────────────────────────────────
+cmd_foundry() {
+    local subcommand="${1:-}"
+    shift 2>/dev/null || true
+    case "$subcommand" in
+        register)
+            node "$REPO_ROOT/pforge-mcp/foundry/register.mjs" --cwd "$REPO_ROOT" "$@"
+            ;;
+        eval)
+            node "$REPO_ROOT/pforge-mcp/foundry/evals.mjs" --cwd "$REPO_ROOT" "$@"
+            ;;
+        *)
+            echo "Usage: pforge foundry register [--dry-run|--apply] | eval --run <id|latest> --include-content [--fail-on-fail]" >&2
+            exit 1
+            ;;
+    esac
+}
+
 # ─── Command: cost ─────────────────────────────────────────────────────
 cmd_cost() {
     local scorecard_only=false
@@ -7871,6 +7891,7 @@ case "$COMMAND" in
     diagnose)     cmd_diagnose "$@" ;;
     run-plan)     cmd_run_plan "$@" ;;
     eval)         cmd_eval "$@" ;;
+    foundry)      cmd_foundry "$@" ;;
     cost)         cmd_cost "$@" ;;
     org-rules)    cmd_org_rules "$@" ;;
     drift)        cmd_drift "$@" ;;

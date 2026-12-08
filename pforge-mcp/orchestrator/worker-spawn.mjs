@@ -564,7 +564,7 @@ async function _resolveApiAuthHeaders(provider, model) {
 }
 
 function _buildApiSuccessTokens({
-  usage, completionDetails, servedModel, provider, resolvedModel, apiDurationMs,
+  usage, completionDetails, servedModel, provider, resolvedModel, measuredDuration,
 }) {
   const isLocal = provider.name === "local";
   const isFoundry = provider.name === "microsoft-foundry";
@@ -578,8 +578,7 @@ function _buildApiSuccessTokens({
     ...(isFoundry && { deployment: resolvedModel }),
     ...(vendor && { vendor }),
     premiumRequests: 0,
-    apiDurationMs,
-    sessionDurationMs: apiDurationMs,
+    ...measuredDuration,
     codeChanges: null,
     reasoning_tokens: typeof completionDetails.reasoning_tokens === "number"
       ? completionDetails.reasoning_tokens
@@ -589,7 +588,7 @@ function _buildApiSuccessTokens({
 
 function _buildApiSuccess({
   data, choice, usage, completionDetails, model, provider, resolvedModel,
-  apiDurationMs,
+  measuredDuration,
 }) {
   const servedModel = data.model || resolvedModel || model;
   return {
@@ -604,7 +603,7 @@ function _buildApiSuccess({
       servedModel,
       provider,
       resolvedModel,
-      apiDurationMs,
+      measuredDuration,
     }),
     worker: `api-${provider.name}`,
     model: servedModel,
@@ -691,6 +690,10 @@ async function callApiWorker(prompt, model, provider, options = {}) {
     const choice = data.choices?.[0];
     const usage = data.usage || {};
     const completionDetails = usage.completion_tokens_details || {};
+    const measuredDuration = {
+      apiDurationMs: _apiDurationMs,
+      sessionDurationMs: _apiDurationMs,
+    };
     return _buildApiSuccess({
       data,
       choice,
@@ -699,7 +702,7 @@ async function callApiWorker(prompt, model, provider, options = {}) {
       model,
       provider,
       resolvedModel,
-      apiDurationMs: _apiDurationMs,
+      measuredDuration,
     });
   } catch (err) {
     clearTimeout(timer);

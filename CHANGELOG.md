@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.36.1] — 2026-12-09 — Bash linked-worktree hotfix
+
 ### Fixed
 
 - `pforge.sh` now recognizes linked Git worktrees, whose `.git` marker is a file rather than a directory. Bash CLI commands no longer stop with `ERROR: Not inside a git repository` before dispatch when run from a linked worktree (#465).

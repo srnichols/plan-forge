@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.36.0] — 2026-12-09 — Copilot platform alignment and cost-to-outcome execution
+
 ### Added
 
 - Copilot-host guardrails now match the current harness contract: the JS/Bash/PowerShell forbidden-path implementations share golden payload fixtures, hook responses use the dual top-level/nested deny shape, `plan-forge.json` declares version 1, the PreCommit chain migrates to `plan-forge/precommit.json`, and setup writes a root `.mcp.json` without changing `.vscode/mcp.json` or `.claude/mcp.json`.

@@ -819,7 +819,7 @@ Phase-63 completed all 16 slices on
 | 13 | `cd6742e1` | Optional external-agent registration and advisory evaluation |
 | 14 | `9ba87a5f` | MCP annotations and least-privilege recipes |
 | 15 | `eaef2b76` | Copilot SDK v2 compatibility seam, migration evidence, unchanged v1 default |
-| 16 | final feature-branch commit | Docs sweep, generated references, duplicate-link guards, baselines, reviewer gate, and this retro |
+| 16 | `7fb8ce8f` | Docs sweep, generated references, duplicate-link guards, baselines, reviewer gate, and this retro |
 
 Decision outcomes:
 
@@ -853,7 +853,7 @@ Live/manual evidence:
 
 Closure evidence:
 
-- Full pforge-mcp suite: **552 test files passed, 11,145 tests passed, 28
+- Full pforge-mcp suite: **552 test files passed, 11,146 tests passed, 28
   skipped**, excluding only the known `update-guard-cli.test.mjs`; that
   suite still has its single expected shipped-guidance-hash failure (14/15),
   and `pforge-mcp/shipped-guidance-hashes.json` was not regenerated.

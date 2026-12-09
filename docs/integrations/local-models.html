@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local OpenAI-Compatible Models — Plan Forge</title>
+  <meta name="description" content="Route bounded Plan Forge review, analysis, and quorum dry-run requests to an existing OpenAI-compatible local model without changing slice defaults." />
+  <link rel="canonical" href="https://planforge.software/integrations/local-models.html" />
+  <link rel="icon" type="image/svg+xml" href="../assets/plan-forge-logo.svg" />
+  <link rel="stylesheet" href="../assets/tailwind.built.css" />
+  <link rel="stylesheet" href="../assets/shared.css" />
+</head>
+<body class="bg-slate-950 text-slate-300 min-h-screen">
+  <nav class="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-slate-800/60">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="../index.html"><img src="../assets/plan-forge-logo.svg" alt="Plan Forge" class="h-7 w-auto" /></a>
+      <div class="flex items-center gap-5 text-sm">
+        <a href="../docs.html" class="text-slate-400 hover:text-slate-100">Documentation</a>
+        <a href="../capabilities.html#platform-alignment" class="text-slate-400 hover:text-slate-100">Capabilities</a>
+        <a href="../manual/" class="text-forge-400 hover:text-forge-300 font-semibold">Manual</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <p class="text-xs font-bold tracking-[0.18em] uppercase text-amber-400 mb-3">Integration guide · v3.36.0</p>
+    <h1 class="text-4xl font-black text-white mb-4">Local OpenAI-Compatible Models</h1>
+    <p class="text-lg text-slate-400 mb-8">Prefix a model with <code>local/</code> to use an existing local OpenAI-compatible server for review, analysis, and quorum dry-run work. The route is explicit, bounded, and never becomes a slice-execution worker.</p>
+
+    <div class="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-5 mb-10">
+      <p class="text-sm text-slate-300"><strong class="text-amber-300">Why the restriction matters.</strong> The direct local API path has no tool loop or filesystem authority. Plan Forge rejects <code>local/*</code> for code-writing roles before it sends a request.</p>
+    </div>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Configuration</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse">
+          <thead><tr class="border-b border-slate-700 text-left"><th class="py-2 pr-4">Variable</th><th class="py-2 pr-4">Default</th><th class="py-2">Purpose</th></tr></thead>
+          <tbody class="text-slate-400">
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>PFORGE_LOCAL_BASE_URL</code></td><td class="pr-4"><code>http://127.0.0.1:11434/v1</code></td><td>OpenAI-compatible base URL.</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>PFORGE_LOCAL_API_KEY</code></td><td class="pr-4">unset</td><td>Optional bearer token. No <code>Authorization</code> header is sent when omitted.</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>PFORGE_LOCAL_TIMEOUT_MS</code></td><td class="pr-4"><code>300000</code></td><td>Per-request timeout for first-load and slower local inference.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-slate-500 mt-4">The base URL must use HTTP or HTTPS and cannot contain embedded credentials, a query, or a fragment. Plan Forge posts non-streaming chat completions to <code>&lt;base&gt;/chat/completions</code>.</p>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm mt-6"><code>$env:PFORGE_LOCAL_BASE_URL = "http://127.0.0.1:11434/v1"
+pforge analyze docs/plans/Phase-7.md `
+  --quorum `
+  --models local/qwen2.5-coder:7b,gpt-6-sol</code></pre>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Supported roles</h2>
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div class="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 p-4">
+          <h3 class="font-semibold text-emerald-300 mb-2">Review</h3>
+          <p class="text-sm text-slate-400">Independent review and diagnosis calls that need no tool loop.</p>
+        </div>
+        <div class="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 p-4">
+          <h3 class="font-semibold text-emerald-300 mb-2">Analysis</h3>
+          <p class="text-sm text-slate-400">Plan or source analysis where the caller supplies the bounded context.</p>
+        </div>
+        <div class="rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 p-4">
+          <h3 class="font-semibold text-emerald-300 mb-2">Quorum dry-run</h3>
+          <p class="text-sm text-slate-400">A review participant or reviewer role, never the final code writer.</p>
+        </div>
+      </div>
+      <div class="rounded-xl bg-rose-500/[0.06] border border-rose-500/20 p-4 mt-4">
+        <h3 class="font-semibold text-rose-300 mb-2">Not supported</h3>
+        <p class="text-sm text-slate-400">Slice execution, tool calls, repository writes, or any role that needs Plan Forge's coding-agent loop.</p>
+      </div>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Ollama and Foundry Local</h2>
+      <p class="text-slate-400 mb-4"><strong class="text-slate-200">Ollama:</strong> its OpenAI-compatible endpoint commonly matches the default URL. Install and start the model yourself, then select it as <code>local/&lt;installed-model&gt;</code>. Plan Forge neither installs nor starts Ollama.</p>
+      <p class="text-slate-400"><strong class="text-slate-200">Microsoft Foundry Local:</strong> the same generic route works without the Foundry Local SDK. Resolve the dynamically assigned port and point <code>PFORGE_LOCAL_BASE_URL</code> at that service's <code>/v1</code> endpoint. Treat it as a single-user local service, not a shared inference server.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Cost and failure semantics</h2>
+      <ul class="list-disc list-inside space-y-3 text-slate-400">
+        <li>Local model API cost is recorded as <code>$0</code> because no metered vendor charge is involved. Hardware, power, and hosting cost are outside that accounting.</li>
+        <li>Provider-reported token usage is retained. Missing usage remains <code>null</code>, never a fabricated zero.</li>
+        <li>Invalid URLs, connection failures, and timeouts are explicit failures or unavailability, not successful zero-cost work.</li>
+        <li>The default route does not change. A local provider is used only when a model is explicitly named with <code>local/</code>.</li>
+        <li>Request bodies and credentials are not logged.</li>
+      </ul>
+    </section>
+
+    <footer class="border-t border-slate-800 pt-6 text-sm text-slate-500">
+      Source: <a href="https://github.com/srnichols/plan-forge/blob/master/docs/integrations/local-models.md" class="text-forge-400 hover:underline">local-models.md on GitHub</a> · See <a href="../manual/advanced-execution.html#local-and-azure-providers" class="text-forge-400 hover:underline">Advanced Execution</a>.
+    </footer>
+  </main>
+</body>
+</html>

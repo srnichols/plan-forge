@@ -836,6 +836,103 @@ Execute a hardened plan — spawn CLI workers for each slice, validate at every 
 
 ---
 
+### `pforge cost [--scorecard] [--runs <n>]`
+
+Show provider-billable spend or roll recent verified slice outcomes into an
+economics scorecard. `--scorecard` is the recommended view when comparing
+models, workers, or routing choices because it measures accepted work rather
+than token volume alone.
+
+```powershell
+# PowerShell
+.\pforge.ps1 cost
+.\pforge.ps1 cost --scorecard
+.\pforge.ps1 cost --scorecard --runs 20
+```
+
+```bash
+# Bash
+./pforge.sh cost
+./pforge.sh cost --scorecard
+./pforge.sh cost --scorecard --runs 20
+```
+
+The scorecard reports acceptance rate, first-pass success, retry count,
+gate-failure count, cost per accepted slice, and median duration. Every
+source row remains traceable to a completed run; provider usage that was not
+reported stays `null`, never a fabricated zero.
+
+**Also available as:** `forge_cost_report` MCP tool.
+
+---
+
+### `pforge eval export`
+
+Export completed slice outcomes as an offline, Foundry-compatible JSONL
+dataset. The default is metadata-only and makes no network call.
+
+```powershell
+# PowerShell
+.\pforge.ps1 eval export --run latest --out .forge/evals/latest.jsonl
+.\pforge.ps1 eval export --run latest --include-content
+```
+
+```bash
+# Bash
+./pforge.sh eval export --run latest --out .forge/evals/latest.jsonl
+./pforge.sh eval export --run latest --include-content
+```
+
+| Flag | Purpose |
+|------|---------|
+| `--run <id>` | Select a run (`latest` is supported) |
+| `--out <path>` | Write JSONL inside the workspace; omit to write valid JSONL to stdout |
+| `--include-content` | Explicitly include redacted, truncated plan-derived `query` and completed `response` fields |
+
+Without `--out`, status text stays on stderr so the stdout stream remains valid
+JSONL. The export never assembles or writes the worker's full prompt.
+
+---
+
+### `pforge foundry register` and `pforge foundry eval`
+
+Optional Microsoft Foundry operations. Both are disabled unless
+`foundry.enabled: true`; the adapter is loaded only on these command paths.
+
+```powershell
+# Preview an external-agent registration (default behavior)
+.\pforge.ps1 foundry register
+.\pforge.ps1 foundry register --dry-run
+
+# The only registration mutation path
+.\pforge.ps1 foundry register --apply
+
+# Advisory evaluation; content egress is explicit
+.\pforge.ps1 foundry eval --run latest --include-content
+.\pforge.ps1 foundry eval --run latest --include-content --fail-on-fail
+```
+
+```bash
+# Bash
+./pforge.sh foundry register
+./pforge.sh foundry register --apply
+./pforge.sh foundry eval --run latest --include-content
+```
+
+Registration returns `DryRun` or `Registered`; evaluation returns `Skipped`,
+`Completed`, or `Unavailable`. Without `--include-content`, evaluation sends
+no request and reads no content. A completed evaluation with failed rows is
+advisory unless `--fail-on-fail` is supplied.
+
+Authentication uses `FOUNDRY_ACCESS_TOKEN` or lazily acquired
+`DefaultAzureCredential` on the `https://ai.azure.com/.default` scope.
+Credentials and exact secret values are never echoed.
+
+See [Foundry Evaluation Datasets](integrations/foundry-evaluations.md) for
+configuration, row shape, status semantics, and verification references.
+
+---
+
 ### `pforge smith`
 
 Inspect your forge — diagnose your environment, VS Code configuration, setup health, version currency, and common problems. Every issue includes a `FIX:` suggestion.

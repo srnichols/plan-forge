@@ -41,20 +41,22 @@
         </div>
 
         <h2 id="orientation">Orientation</h2>
-        <p>Plan Forge emits 38 distinct event types across eight families. The two most-watched families are <strong>lifecycle</strong> (run/slice progression) and <strong>LiveGuard</strong> (drift, incidents, secret scans). The remaining six families round out the picture: skills, Crucible, bridge approvals, escalation/CI, the lone client&rarr;server message, and the Tempering validation event.</p>
+        <p>Plan Forge emits 36 distinct event types across ten families. The two most-watched families are <strong>lifecycle</strong> (run/slice progression) and <strong>LiveGuard</strong> (drift, incidents, secret scans). Platform policy and routing evidence, Forge-Master observations, skills, Crucible, bridge approvals, escalation/CI, the lone client&rarr;server message, and Tempering complete the catalog.</p>
 
         <div class="overflow-x-auto mb-8">
           <table class="manual-table">
             <thead><tr><th style="width: 14rem">Family</th><th style="width: 5rem">Count</th><th>What it tells you</th></tr></thead>
             <tbody>
-              <tr><td><a href="#lifecycle"><strong>Lifecycle</strong></a></td><td>7</td><td>Run and slice progression, the primary signal the dashboard renders on the Progress tab.</td></tr>
+              <tr><td><a href="#lifecycle"><strong>Lifecycle</strong></a></td><td>8</td><td>Run, slice, and typed worker-chat completion, including non-text token and cost fields.</td></tr>
               <tr><td><a href="#skills"><strong>Skills</strong></a></td><td>4</td><td>Per-step skill execution, surfaces the same Progress UI but for <code>forge_run_skill</code> rather than <code>forge_run_plan</code>.</td></tr>
               <tr><td><a href="#crucible"><strong>Crucible</strong></a></td><td>3</td><td>Idea&rarr;spec smelt progression; powers the Forge-Master and Crucible dashboard tabs.</td></tr>
               <tr><td><a href="#bridge"><strong>Bridge</strong></a></td><td>4</td><td>External-channel approvals and notification dispatch status (Telegram, Slack, Discord, webhooks).</td></tr>
               <tr><td><a href="#escalation"><strong>Escalation &amp; CI</strong></a></td><td>2</td><td>Quorum escalation and GitHub Actions dispatch.</td></tr>
+              <tr><td><a href="#platform-policy"><strong>Policy &amp; routing</strong></a></td><td>3</td><td>Permission verdicts, changed-path scope violations, and bounded model-routing evidence.</td></tr>
               <tr><td><a href="#client-server"><strong>Client&rarr;server</strong></a></td><td>1</td><td>The single inbound message type clients can send (<code>set-label</code>).</td></tr>
-              <tr><td><a href="#liveguard"><strong>LiveGuard</strong></a></td><td>10</td><td>Drift, incidents, secret scans, watch snapshots, fix proposals, the production-ops feedback loop.</td></tr>
+              <tr><td><a href="#liveguard"><strong>LiveGuard</strong></a></td><td>9</td><td>Drift, incidents, secret scans, watch snapshots, fix proposals, the production-ops feedback loop.</td></tr>
               <tr><td><a href="#tempering"><strong>Tempering</strong></a></td><td>1</td><td>The bug-fix validation event, emitted only on the green leg of the bug lifecycle.</td></tr>
+              <tr><td><a href="#forge-master-insights"><strong>Forge-Master</strong></a></td><td>1</td><td>Structured read-only observations with evidence, severity, and an optional suggested action.</td></tr>
             </tbody>
           </table>
         </div>
@@ -79,7 +81,7 @@
         </div>
 
         <h3 id="source-enum"><code>source</code> enum</h3>
-        <p>The nine subsystems that emit events. New subsystems are added rarely; existing values are never repurposed.</p>
+        <p>The ten subsystems that emit events. New subsystems are added rarely; existing values are never repurposed.</p>
         <div class="overflow-x-auto mb-6">
           <table class="manual-table">
             <thead><tr><th>Value</th><th>Subsystem</th></tr></thead>
@@ -93,6 +95,7 @@
               <tr><td><code>skill</code></td><td>Skill runner, emits the skill family.</td></tr>
               <tr><td><code>watcher</code></td><td>Cross-project watcher, emits <code>watch-*</code>.</td></tr>
               <tr><td><code>audit</code></td><td>Audit-classifier loop. Rare, emits reclassification events when run.</td></tr>
+              <tr><td><code>forge-master</code></td><td>Read-only Forge-Master observations with evidence and severity.</td></tr>
             </tbody>
           </table>
         </div>
@@ -125,6 +128,7 @@
               <tr><td><code>slice-started</code></td><td><code>orchestrator</code></td><td>A slice begins execution (after its gate passes).</td><td><code>sliceId</code>, <code>title</code>.</td></tr>
               <tr><td><code>slice-completed</code></td><td><code>orchestrator</code></td><td>A slice passes all validation gates.</td><td><code>sliceId</code>, <code>status: "passed"</code>, <code>duration</code> (ms), <code>tokens</code> (in/out + model), <code>cost_usd</code>.</td></tr>
               <tr><td><code>slice-failed</code></td><td><code>orchestrator</code></td><td>A slice or its validation gate fails after retry budget exhausted.</td><td><code>sliceId</code>, <code>status: "failed"</code>, <code>error</code>, <code>failedCommand</code>.</td></tr>
+              <tr><td><code>chat-completed</code></td><td><code>orchestrator</code></td><td>A worker attempt reports model and token usage.</td><td><code>model</code>, <code>provider</code>, token fields, <code>costUsd</code>, <code>durationMs</code>, <code>runId</code>, <code>sliceNumber</code>. Prompt and completion text are excluded; unreported values stay <code>null</code>.</td></tr>
               <tr><td><code>run-completed</code></td><td><code>orchestrator</code></td><td>All slices finish (mixed pass/fail allowed).</td><td><code>status</code>, <code>results</code> (passed/failed counts), <code>totalDuration</code>, <code>cost</code>, <code>sweep</code>, <code>analyze</code>, <code>report</code>.</td></tr>
               <tr><td><code>run-aborted</code></td><td><code>orchestrator</code></td><td>Execution aborted via <code>forge_abort</code>.</td><td><code>sliceId</code> (the slice that was running), <code>reason</code>.</td></tr>
             </tbody>
@@ -190,6 +194,32 @@
             <tbody>
               <tr><td><code>slice-escalated</code></td><td>A slice is escalated to quorum for multi-model consensus review.</td><td><code>sliceId</code>, <code>reason</code>, <code>models</code> (array of model IDs).</td></tr>
               <tr><td><code>ci-triggered</code></td><td>A CI workflow is dispatched from a plan run.</td><td><code>workflow</code>, <code>ref</code>, <code>inputs</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="platform-policy">Platform policy and routing events</h2>
+        <p><code>source: "worker"</code> or <code>"orchestrator"</code>. These records are intentionally bounded and content-free so operators can audit why work was allowed, denied, or routed without exposing prompts, responses, URL paths, request bodies, or credentials.</p>
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Event</th><th>Trigger</th><th>Key payload</th></tr></thead>
+            <tbody>
+              <tr><td><code>permission-decision</code></td><td>An SDK worker approves or rejects a URL or MCP request, or rejects a permission kind.</td><td><code>kind</code>, hostname-only <code>host</code> or <code>server/tool</code>, <code>verdict</code>, bounded <code>reason</code>.</td></tr>
+              <tr><td><code>scope-violation</code></td><td><code>scope.enforce: warn|strict</code> observes an out-of-scope changed path, or a forbidden path changes.</td><td><code>sliceNumber</code>, <code>sliceTitle</code>, <code>mode</code>, bounded <code>outOfScope</code>/<code>forbiddenHits</code>, <code>reason</code>.</td></tr>
+              <tr><td><code>routing-decision</code></td><td>A completed slice attempt set is attributed to its routing choice.</td><td><code>sliceNumber</code>, <code>chosen</code>, <code>source</code>, at most eight <code>considered</code> candidates, bounded <code>reason</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="forge-master-insights">Forge-Master observations</h2>
+        <p><code>source: "forge-master"</code>. This is an advisory observation event, not an instruction to mutate the repository.</p>
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Event</th><th>Trigger</th><th>Key payload</th></tr></thead>
+            <tbody>
+              <tr><td><code>forge-master-insight</code></td><td>Read-only observer mode produces a structured insight.</td><td><code>runId</code> and an <code>insight</code> containing stable <code>id</code>, <code>severity</code>, <code>summary</code>, <code>evidence</code>, and optional <code>suggestedAction</code>.</td></tr>
             </tbody>
           </table>
         </div>

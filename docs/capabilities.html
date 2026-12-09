@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Capabilities — Plan Forge | 107 MCP Tools, 48+ CLI Commands, Quorum Mode, Autonomous Execution, Live Dashboard</title>
-  <meta name="description" content="Complete capability reference for Plan Forge — 107 MCP tools (core + LiveGuard + Watcher + Crucible + Tempering + Bug Registry + Testbed + Forge-Master + Lattice + Anvil + Hallmark + Sync + Memory + Notify + Doctor + Auditor/Observer), 48+ CLI commands, 91+ REST endpoints, Quorum Mode (multi-model consensus), DAG-based orchestrator, cost tracking, OTLP telemetry, OpenBrain memory, 21 reviewer agents, 4 slash-command skills, REST API for external integration, and a live dashboard." />
+  <meta name="description" content="Complete capability reference for Plan Forge — 107 MCP tools (core + LiveGuard + Watcher + Crucible + Tempering + Bug Registry + Testbed + Forge-Master + Lattice + Anvil + Hallmark + Sync + Memory + Notify + Doctor + Auditor/Observer), 48+ CLI commands, 103+ REST endpoints, Quorum Mode (multi-model consensus), DAG-based orchestrator, cost tracking, OTLP telemetry, OpenBrain memory, 21 reviewer agents, 4 slash-command skills, REST API for external integration, and a live dashboard." />
   <meta property="og:title" content="Plan Forge Capabilities — Full Tool & Feature Reference" />
   <meta property="og:description" content="The AI-Native SDLC Forge Shop — four stations (Smelt, Forge, Guard, Learn). 107 MCP tools, 48+ CLI commands, autonomous plan execution, cost tracking, live dashboard, OTLP traces, OpenBrain memory, REST API for OpenClaw &amp; external agents." />
   <meta property="og:type" content="website" />
@@ -12,7 +12,7 @@
   <meta property="og:image" content="https://planforge.software/assets/brand/og-card-v2.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Plan Forge Capabilities — 107 MCP Tools + 48+ CLI Commands + Watcher + Crucible + Tempering + Bug Registry + Testbed + Forge-Master + Lattice + Anvil + Hallmark + Copilot Memory Sync" />
-  <meta name="twitter:description" content="Complete capability reference: 107 MCP tools, 91+ REST endpoints, orchestrator, dashboard, telemetry, memory, 21 agents, 4 slash-command skills." />
+  <meta name="twitter:description" content="Complete capability reference: 107 MCP tools, 103+ REST endpoints, orchestrator, dashboard, telemetry, memory, 21 agents, 4 slash-command skills." />
   <link rel="canonical" href="https://planforge.software/capabilities.html" />
   <meta name="keywords" content="AI coding guardrails, MCP tools, plan execution, DAG scheduler, cost tracking, OTLP traces, OpenBrain, VS Code Copilot, Claude, GPT, autonomous development, quorum mode, multi-model consensus, A/B testing" />
   <script type="application/ld+json">
@@ -100,7 +100,7 @@
         <span class="px-3 py-1 rounded-full bg-forge-500/20 text-forge-400 border border-forge-500/30">107 MCP Tools</span>
         <span class="px-3 py-1 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">21 Agents</span>
         <span class="px-3 py-1 rounded-full bg-green-500/20 text-green-400 border border-green-500/30">4 Skills</span>
-        <span class="px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">38 Dashboard Tabs</span>
+        <span class="px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">25 Dashboard Tabs</span>
         <span class="px-3 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/30">Quorum Mode</span>
         <span class="px-3 py-1 rounded-full bg-amber-900/30 text-amber-400 border border-amber-700/40">🛡️ LiveGuard — GA</span>
       </div>
@@ -124,7 +124,7 @@
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/30">
             <h3 class="text-sm font-semibold text-forge-400 mb-1">MCP tool</h3>
-            <p class="text-xs text-slate-400 leading-relaxed">A command your AI assistant (GitHub Copilot, Claude, Cursor — any MCP client) can run for you right inside your editor. Plan Forge ships 105 of them, all named <code class="text-forge-400">forge_*</code>. You never have to memorize them — just ask in chat.</p>
+            <p class="text-xs text-slate-400 leading-relaxed">A command your AI assistant (GitHub Copilot, Claude, Cursor — any MCP client) can run for you right inside your editor. Plan Forge ships 107 of them, all named <code class="text-forge-400">forge_*</code>. You never have to memorize them — just ask in chat.</p>
           </div>
           <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/30">
             <h3 class="text-sm font-semibold text-blue-400 mb-1">Agent</h3>
@@ -154,6 +154,53 @@
       </div>
     </section>
 
+    <!-- v3.36.0 platform alignment -->
+    <section id="platform-alignment" class="mb-16">
+      <div class="rounded-2xl border border-forge-500/30 bg-gradient-to-br from-forge-500/10 via-slate-900/70 to-sky-500/5 p-6 md:p-8">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
+          <div>
+            <div class="text-xs font-bold tracking-[0.18em] uppercase text-forge-400 mb-2">New in v3.36.0</div>
+            <h2 class="text-2xl font-bold text-white">Cost-to-outcome execution, without model lock-in</h2>
+          </div>
+          <p class="text-sm text-slate-400 md:max-w-xl">The release keeps the 107-tool MCP surface and all conservative defaults, then adds evidence, routing choice, enforcement, and opt-in integrations around it.</p>
+        </div>
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="rounded-xl bg-slate-950/50 border border-slate-700/40 p-5">
+            <h3 class="text-sm font-bold text-emerald-300 mb-2">Verified-outcome scorecard</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">Run <code class="text-emerald-300">pforge cost --scorecard</code> to group acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration by model or worker.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-700/40 p-5">
+            <h3 class="text-sm font-bold text-sky-300 mb-2">Explainable routing</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">Every slice carries a bounded routing record with the chosen model, source, considered candidates, and reason. Prompt, response, token, and secret content never enters the record.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-700/40 p-5">
+            <h3 class="text-sm font-bold text-rose-300 mb-2">Enforced permissions and scope</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">Unknown SDK permission kinds reject by default. Plan Forge can deny tools, enforce URL hosts, classify scope drift in <code>warn</code> or <code>strict</code> mode, and enforce the same boundary from the GitHub Action.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-700/40 p-5">
+            <h3 class="text-sm font-bold text-amber-300 mb-2">Provider-neutral inference</h3>
+            <p class="text-xs text-slate-400 leading-relaxed"><code class="text-amber-300">local/&lt;model&gt;</code> reaches an existing OpenAI-compatible server for review, analysis, and quorum dry runs. Azure router responses are priced against the served model plus an operator-dated optional fee.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-700/40 p-5">
+            <h3 class="text-sm font-bold text-purple-300 mb-2">Optional Foundry evaluation</h3>
+            <p class="text-xs text-slate-400 leading-relaxed"><code class="text-purple-300">pforge eval export</code> stays offline. Registration and advisory evaluations are off by default, dry-run/skip before egress, and require explicit content opt-in before repository-derived text can leave the machine.</p>
+          </div>
+          <div class="rounded-xl bg-slate-950/50 border border-slate-700/40 p-5">
+            <h3 class="text-sm font-bold text-blue-300 mb-2">Copilot and MCP readiness</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">Setup writes root <code>.mcp.json</code>, hook responses support the current and legacy Copilot contracts, all tools carry conservative annotations, and a lazy adapter accepts an operator-installed Copilot SDK v2 without changing the v1 default.</p>
+          </div>
+        </div>
+        <div class="mt-6 flex flex-wrap gap-3 text-xs">
+          <a href="manual/advanced-execution.html#routing-evidence" class="text-forge-400 hover:text-forge-300 underline">Routing and providers</a>
+          <a href="manual/cost-and-economics.html#estimate-vs-actuals" class="text-emerald-400 hover:text-emerald-300 underline">Outcome economics</a>
+          <a href="integrations/github-rulesets.html" class="text-rose-400 hover:text-rose-300 underline">Scope and least privilege</a>
+          <a href="integrations/local-models.html" class="text-amber-400 hover:text-amber-300 underline">Local models</a>
+          <a href="integrations/foundry-evaluations.html" class="text-purple-400 hover:text-purple-300 underline">Foundry evaluations</a>
+          <a href="research/copilot-sdk-v2-migration.html" class="text-blue-400 hover:text-blue-300 underline">SDK v2 evidence</a>
+        </div>
+      </div>
+    </section>
+
     <!-- Quick Stats -->
     <p class="text-xs text-slate-500 mb-3 text-center">A real run, measured — these are example numbers from executing a 3-step plan, not marketing estimates.</p>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-16">
@@ -166,7 +213,7 @@
         <div class="text-xs text-slate-500 mt-1">pipeline gates pass</div>
       </div>
       <div class="bg-slate-800/60 rounded-xl p-5 text-center border border-slate-700/30">
-        <div class="text-3xl font-bold text-blue-400">337</div>
+        <div class="text-3xl font-bold text-blue-400">552</div>
         <div class="text-xs text-slate-500 mt-1">self-test files</div>
       </div>
       <div class="bg-slate-800/60 rounded-xl p-5 text-center border border-slate-700/30">
@@ -653,8 +700,8 @@
     <!-- Dashboard -->
     <section class="mb-16">
       <h2 class="text-2xl font-bold text-white mb-2">Web UI — Live Dashboard</h2>
-      <p class="text-sm text-slate-400 mb-4"><code class="text-forge-400">localhost:3100/dashboard</code> — 38 real-time tabs via WebSocket, grouped into Forge, LiveGuard, Forge-Master, and Settings. No build step. Also runs standalone: <code class="text-slate-400">node pforge-mcp/server.mjs --dashboard-only</code> <span class="text-slate-500">(8 core tabs shown below)</span></p>
-      <p class="text-xs text-slate-500 mb-4 -mt-2">📖 <a href="manual/dashboard.html" class="text-forge-400 hover:underline">Manual: The Dashboard</a> · 🗺️ <a href="manual/dashboard.html#fig-7-1" class="text-forge-400 hover:underline">Diagram: tab taxonomy (38 tabs)</a></p>
+      <p class="text-sm text-slate-400 mb-4"><code class="text-forge-400">localhost:3100/dashboard</code> — 25 real-time tabs via WebSocket, grouped into Forge, LiveGuard, Forge-Master, and Settings. No build step. Also runs standalone: <code class="text-slate-400">node pforge-mcp/server.mjs --dashboard-only</code> <span class="text-slate-500">(8 core tabs shown below)</span></p>
+      <p class="text-xs text-slate-500 mb-4 -mt-2">📖 <a href="manual/dashboard.html" class="text-forge-400 hover:underline">Manual: The Dashboard</a> · 🗺️ <a href="manual/dashboard.html#fig-7-1" class="text-forge-400 hover:underline">Diagram: tab taxonomy (25 tabs)</a></p>
       <div class="grid gap-3 md:grid-cols-4">
         <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/30 text-center"><span class="text-lg">📊</span><p class="text-xs text-white font-semibold mt-1">Progress</p><p class="text-xs text-slate-500">Live slice cards</p></div>
         <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/30 text-center"><span class="text-lg">📋</span><p class="text-xs text-white font-semibold mt-1">Runs</p><p class="text-xs text-slate-500">History table</p></div>

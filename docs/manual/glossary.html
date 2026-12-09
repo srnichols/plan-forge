@@ -231,7 +231,14 @@
           <tr><td><strong>Diff Classifier</strong></td><td>The <code>forge_diff_classify</code> MCP tool that scans staged git diffs for security and quality issues.</td></tr>
           <tr><td><strong>Plan Lock Hash</strong></td><td>SHA-256 hash stored in <code>lockHash</code> frontmatter; the orchestrator refuses to run if the plan body has drifted.</td></tr>
           <tr><td><strong>Tool Denylist</strong></td><td>The <code>tools.deny</code> frontmatter field that strips listed MCP tools from the worker's session.</td></tr>
-          <tr><td><strong>Network Allowlist</strong></td><td>The <code>network.allowed</code> frontmatter field listing permitted hosts for outbound connections (currently log-only).</td></tr>
+          <tr><td><strong>Network Allowlist</strong></td><td>The <code>network.allowed</code> frontmatter field listing permitted hosts for outbound connections. The proxy logs those hosts by default and blocks unlisted hosts when <code>network.enforce: true</code>.</td></tr>
+          <tr><td><strong>Permission Decision</strong></td><td>A bounded, content-free event recording the SDK verdict for a URL or MCP request and the reason. It never contains the full URL, prompt, command, request body, or secret.</td></tr>
+          <tr><td><strong>Scope Enforcement</strong></td><td>The <code>scope.enforce</code> modes for changed paths: <code>off</code>, <code>warn</code>, or <code>strict</code>. Forbidden paths fail in every mode; Plan Forge never auto-reverts a file.</td></tr>
+          <tr><td><strong>Routing Record</strong></td><td>A bounded explanation attached to a slice result: chosen model, routing source, reason, and at most eight considered candidates.</td></tr>
+          <tr><td><strong>Outcome Scorecard</strong></td><td>The rollup exposed by <code>pforge cost --scorecard</code>: acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration.</td></tr>
+          <tr><td><strong>Local Provider</strong></td><td>An explicitly selected <code>local/&lt;model&gt;</code> OpenAI-compatible endpoint for review, analysis, and quorum dry-run work; never a slice-writing worker.</td></tr>
+          <tr><td><strong>MCP Tool Annotation</strong></td><td>Advisory metadata describing title, read-only, destructive, open-world, and idempotency characteristics. It informs clients but does not grant or deny execution.</td></tr>
+          <tr><td><strong>Foundry Evaluation Export</strong></td><td>Offline JSONL containing completed slice outcomes. Repository-derived <code>query</code>/<code>response</code> content is included only with <code>--include-content</code>.</td></tr>
         </tbody>
       </table>
 

@@ -2,7 +2,7 @@
 
 > **Purpose**: Practical guide for running the Plan Forge Pipeline using GitHub Copilot's Agent Mode in VS Code
 > **Audience**: Developers using GitHub Copilot (free, Pro, or Enterprise) in VS Code
-> **Last Updated**: 2026-11-04
+> **Last Updated**: 2026-12-09
 
 ---
 
@@ -102,6 +102,33 @@ The `ai-plan-hardening-runbook.instructions.md` file has `applyTo: 'docs/plans/*
 ```
 
 > **Tip**: Keep `copilot-instructions.md` concise. Long files consume your context window and leave less room for code. The `context-fuel.instructions.md` file helps agents manage this budget.
+
+### MCP, Hook, and Permission Contract
+
+Setup is additive across the Copilot clients:
+
+- `.vscode/mcp.json` and `.claude/mcp.json` keep their existing server
+  entries.
+- root `.mcp.json` receives the same Plan Forge stdio server for portable
+  Copilot clients.
+- `.github/hooks/plan-forge.json` is a version-1 hook contract for
+  `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop`.
+- the ordered commit chain lives in
+  `.github/hooks/plan-forge/precommit.json`; older
+  `plan-forge.json#hooks.preCommit` content remains readable for two minor
+  releases and emits a migration warning.
+
+Repository hooks in Copilot CLI prompt mode require a trusted folder.
+`--allow-all` does not replace folder trust, and Plan Forge does not silently
+pass `--trust-folder`. If the host skips a repository hook, the SDK permission
+handler, plan frontmatter, scope policy, and validation gates still enforce
+their own boundaries.
+
+MCP tools now carry conservative read-only, destructive, open-world, and
+idempotency annotations. Treat them as client hints, not authorization. For a
+least-privilege profile, use a root `.mcp.json` tool allowlist, Copilot CLI
+`--available-tools` / `--deny-tool`, or managed approval rules. See
+[GitHub rulesets and least-privilege MCP](integrations/github-rulesets.html).
 
 ---
 
@@ -691,9 +718,9 @@ Plan Forge includes lifecycle hooks that run automatically during agent sessions
 | **PostToolUse** | Auto-formats edited files with the project's formatter, then warns on TODO/FIXME/stub markers |
 | **Stop** | Warns when session ends if code was modified but no test run was detected — reminds to use `/test-sweep` |
 
-**Customizing hooks**: Edit `.github/hooks/plan-forge.json` or `.github/hooks/scripts/` to change behavior. Use `/create-hook` in chat to generate new hooks with AI assistance.
+**Customizing session hooks**: Edit `.github/hooks/plan-forge.json` or `.github/hooks/scripts/` to change Copilot session behavior. Commit-time ordering is owned separately by `.github/hooks/plan-forge/precommit.json`. Use `/create-hook` in chat to generate a new session hook with AI assistance.
 
-**Disabling hooks**: Remove or rename `.github/hooks/plan-forge.json` to disable all Plan Forge hooks.
+**Disabling hooks**: Remove or rename `.github/hooks/plan-forge.json` to disable Plan Forge's Copilot session hooks. LiveGuard hooks are configured in `.forge.json`; the PreCommit chain remains an independent plan-execution guard.
 
 **How hooks launch**: every entry names its interpreter explicitly — `bash .github/hooks/scripts/<hook>.sh` as the default `command`, and `powershell -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File .github/hooks/scripts/<hook>.ps1` under both `windows` (VS Code Local harness) and `powershell` (Copilot CLI / SDK hosts). Don't point a hook at a bare script path: a Windows host that falls back to `command` hands it to the file association, which can open the script in the editor instead of running it and steal focus from chat. PowerShell hook scripts read their payload into `$hookInput`, never the automatic `$input` variable.
 

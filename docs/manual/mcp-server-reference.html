@@ -39,6 +39,10 @@
         <strong>Discovery first</strong>: Call <code>forge_capabilities</code> before anything else, it returns the full live API surface including tool schemas, config options, available extensions, and per-tool error codes. Always authoritative.
       </div>
 
+      <div class="callout callout-info">
+        <strong>MCP annotations are advisory.</strong> All 107 tools expose conservative title, read-only, destructive, open-world, and known-idempotency hints. GitHub Copilot code review can use the read-only hint when deciding what to invoke, but Plan Forge never treats annotations as authorization. Enforce least privilege with client tool lists and approval rules; the <a href="../integrations/github-rulesets.html#least-privilege">managed-profile recipes</a> show the supported patterns.
+      </div>
+
       <!-- Core (Smelt + Forge stations + cross-cutting) -->
       <h3 id="tools-core">Core &mdash; Execution, Diagnosis, Skills, Cost, Memory <span class="text-amber-400 text-sm font-normal">(37 tools)</span></h3>
       <p>Everything that powers the Smelt and Forge stations plus the cross-cutting surfaces (skills, memory, cost, search, review queue, notifications, image generation, meta-bug filing).</p>
@@ -70,7 +74,7 @@
           <tr><td><code>forge_search</code></td><td>Cross-artifact search across plans, runs, bugs, memory</td></tr>
 
           <tr><td colspan="2" class="bg-slate-900/40 text-xs font-bold text-slate-500 uppercase tracking-wider">Cost &amp; performance</td></tr>
-          <tr><td><code>forge_cost_report</code></td><td>Cost tracking: total spend, per-model breakdown, monthly trend. <strong>Authoritative source</strong> for actual spend.</td></tr>
+          <tr><td><code>forge_cost_report</code></td><td>Cost tracking and verified-outcome scorecard: total spend, per-model breakdown, monthly trend, acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration. <strong>Authoritative source</strong> for actual spend and completed-run economics.</td></tr>
           <tr><td><code>forge_timeline</code></td><td>Unified chronological view of runs, incidents, bugs, deploys, fm-turns, crucible events. 9 sources.</td></tr>
           <tr><td><code>forge_home_snapshot</code></td><td>Snapshot of the &ldquo;home&rdquo; dashboard tile state, aggregate health surface</td></tr>
 

@@ -217,7 +217,7 @@
       <!-- Badge -->
       <div class="inline-flex items-center gap-2 px-4 py-1.5 mb-8 rounded-full bg-slate-800/80 border border-slate-700/60 text-sm text-slate-300">
         <span class="w-2 h-2 rounded-full bg-forge-500 animate-pulse"></span>
-        Open Source · MIT License · Dogfooded · v3.35.9
+        Open Source · MIT License · Dogfooded · v3.36.1
       </div>
 
       <!-- Logo -->
@@ -271,16 +271,37 @@
           <div class="text-xs text-slate-500">phases self-built</div>
         </div>
         <div class="bg-slate-800/60 rounded-xl p-4 text-center border border-slate-700/30">
-          <div class="text-2xl font-bold text-green-400">10,500+</div>
+          <div class="text-2xl font-bold text-green-400">11,000+</div>
           <div class="text-xs text-slate-500">self-tests passing</div>
         </div>
         <div class="bg-slate-800/60 rounded-xl p-4 text-center border border-slate-700/30">
-          <div class="text-2xl font-bold text-blue-400">105</div>
+          <div class="text-2xl font-bold text-blue-400">107</div>
           <div class="text-xs text-slate-500">MCP tools</div>
         </div>
         <div class="bg-slate-800/60 rounded-xl p-4 text-center border border-slate-700/30">
           <div class="text-2xl font-bold text-purple-400">0</div>
           <div class="text-xs text-slate-500">manual rollbacks</div>
+        </div>
+      </div>
+
+      <!-- v3.36.0 platform alignment -->
+      <div class="max-w-5xl mx-auto mb-12 rounded-2xl border border-forge-500/30 bg-gradient-to-br from-forge-500/10 via-slate-900/70 to-sky-500/5 p-6 sm:p-8 text-left">
+        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-5">
+          <div class="max-w-3xl">
+            <div class="text-xs font-bold uppercase tracking-[0.18em] text-forge-400 mb-2">New in v3.36.0</div>
+            <h2 class="text-2xl font-bold text-white mb-3">Cost-to-outcome execution and Copilot platform alignment</h2>
+            <p class="text-sm text-slate-300 leading-relaxed">Measure accepted work instead of model price alone, enforce tool/network/scope boundaries, explain routing decisions, use local OpenAI-compatible review models, and optionally evaluate outcomes in Microsoft Foundry. Existing defaults stay provider-neutral and conservative.</p>
+            <div class="mt-4 flex flex-wrap gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">verified-outcome scorecard</span>
+              <span class="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20">enforced scope + permissions</span>
+              <span class="px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">optional Foundry evals</span>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20">local + Azure routing</span>
+            </div>
+          </div>
+          <div class="flex md:flex-col gap-3 shrink-0">
+            <a href="capabilities.html#platform-alignment" class="px-4 py-2.5 text-sm font-semibold rounded-lg bg-forge-500 text-slate-950 hover:bg-forge-400 transition-colors text-center">Explore v3.36</a>
+            <a href="manual/advanced-execution.html#routing-evidence" class="px-4 py-2.5 text-sm font-semibold rounded-lg border border-slate-600 text-slate-200 hover:border-forge-400 hover:text-forge-300 transition-colors text-center">Read the guide</a>
+          </div>
         </div>
       </div>
 
@@ -898,7 +919,7 @@
         <p class="text-forge-500 text-sm font-semibold tracking-widest uppercase mb-3">Features</p>
         <h2 class="text-4xl md:text-5xl font-bold text-white mb-6">Enterprise-Grade by Default</h2>
         <p class="text-xl text-slate-400 max-w-2xl mx-auto">
-          Guardrails, specialized reviewers, autonomous execution, cost tracking, and a live dashboard — every project gets the full suite.
+          Guardrails, specialized reviewers, autonomous execution, verified-outcome economics, provider-neutral routing, and a live dashboard — every project gets the full suite.
         </p>
       </div>
 
@@ -1105,7 +1126,7 @@
           <h3 class="text-xl font-bold text-white mb-2">MCP Server + Orchestrator</h3>
           <p class="text-sm text-slate-400 mb-4">107 MCP tools (Core + LiveGuard + Watcher + Crucible + Tempering + Bug Registry + Testbed + Forge-Master + Lattice + Anvil + Hallmark + Sync + Memory + Notify + Doctor + Auditor/Observer) — run plans autonomously with <code class="text-forge-400">forge_run_plan</code>, multi-model analysis with <code class="text-forge-400">forge_analyze --quorum</code> and <code class="text-forge-400">forge_diagnose</code>, full health check with <code class="text-forge-400">forge_liveguard_run</code>, query the code graph with <code class="text-forge-400">forge_lattice_query</code>, sync agent memory with <code class="text-forge-400">forge_sync_memories</code>, generate images with <code class="text-forge-400">forge_generate_image</code>, track costs with <code class="text-forge-400">forge_cost_report</code>, monitor in real-time via WebSocket hub + dashboard at <code class="text-forge-400">localhost:3100/dashboard</code>. Full Auto, Assisted, and Quorum execution modes. xAI Grok + OpenAI support via API provider registry.</p>
           <div class="space-y-1 text-xs text-slate-500">
-            <div>107 tools (Core · LiveGuard · Watcher · Crucible · Tempering · Bug Registry · Testbed · Forge-Master · Lattice · Sync · Memory · Notify · Doctor) · 91+ REST endpoints · Dashboard · WebSocket · Traces · Parallel · Grok · Image Gen</div>
+            <div>107 tools (Core · LiveGuard · Watcher · Crucible · Tempering · Bug Registry · Testbed · Forge-Master · Lattice · Sync · Memory · Notify · Doctor) · 103+ REST endpoints · Dashboard · WebSocket · Traces · Parallel · Grok · Image Gen</div>
           </div>
         </div>
 
@@ -2416,7 +2437,7 @@ Target project: (current directory)</code></pre>
             <div class="text-xs text-slate-500">phases executed</div>
           </div>
           <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700/30">
-            <div class="text-2xl font-bold text-green-400">v3.35.9</div>
+            <div class="text-2xl font-bold text-green-400">v3.36.1</div>
             <div class="text-xs text-slate-500">current version</div>
           </div>
           <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700/30">
@@ -2424,7 +2445,7 @@ Target project: (current directory)</code></pre>
             <div class="text-xs text-slate-500">manual rollbacks</div>
           </div>
           <div class="bg-slate-800/60 rounded-xl p-4 border border-slate-700/30">
-            <div class="text-2xl font-bold text-purple-400">10,500+</div>
+            <div class="text-2xl font-bold text-purple-400">11,000+</div>
             <div class="text-xs text-slate-500">self-tests passing</div>
           </div>
         </div>

@@ -4,18 +4,6 @@
     "reason": "Published-site-only Plan Forge blog article; the framework source checkout does not contain the site blog."
   },
   {
-    "finding": "advanced-execution.html: broken link \"../research/copilot-sdk-v2-migration.html\" (file not found: docs/research/copilot-sdk-v2-migration.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/research/copilot-sdk-v2-migration.md."
-  },
-  {
-    "finding": "advanced-execution.html: broken link \"../integrations/local-models.html\" (file not found: docs/integrations/local-models.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/integrations/local-models.md."
-  },
-  {
-    "finding": "advanced-execution.html: broken link \"../integrations/foundry-evaluations.html\" (file not found: docs/integrations/foundry-evaluations.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/integrations/foundry-evaluations.md."
-  },
-  {
     "finding": "audit-loop.html: broken link \"../../blog/the-loop-that-never-ends.html\" (file not found: blog/the-loop-that-never-ends.html)",
     "reason": "Published-site-only Plan Forge blog article; the framework source checkout does not contain the site blog."
   },
@@ -28,16 +16,12 @@
     "reason": "Valid browser text-fragment link; the checker supports element ids but not #:~:text selectors."
   },
   {
-    "finding": "plan-forge-manual.html: broken link \"../integrations/github-rulesets.html\" (file not found: docs/integrations/github-rulesets.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/integrations/github-rulesets.md in the generated offline export."
-  },
-  {
     "finding": "plan-forge-manual.html: broken link \"../crucible-modes.html\" (file not found: docs/crucible-modes.html)",
     "reason": "Published-site HTML counterpart of tracked docs/crucible-modes.md in the generated offline export."
   },
   {
     "finding": "plan-forge-manual.html: broken link \"../../blog/spec-kit-plan-forge.html\" (file not found: blog/spec-kit-plan-forge.html)",
-    "reason": "Published-site-only Plan Forge blog article referenced by the generated offline export."
+    "reason": "Duplicate reference to the same published-site-only Plan Forge blog article in the generated offline export."
   },
   {
     "finding": "plan-forge-manual.html: broken link \"../../blog/spec-kit-plan-forge.html\" (file not found: blog/spec-kit-plan-forge.html)",
@@ -48,24 +32,12 @@
     "reason": "Published-site-only Plan Forge blog article referenced by the generated offline export."
   },
   {
-    "finding": "plan-forge-manual.html: broken link \"../research/copilot-sdk-v2-migration.html\" (file not found: docs/research/copilot-sdk-v2-migration.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/research/copilot-sdk-v2-migration.md in the generated offline export."
-  },
-  {
-    "finding": "plan-forge-manual.html: broken link \"../integrations/local-models.html\" (file not found: docs/integrations/local-models.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/integrations/local-models.md in the generated offline export."
-  },
-  {
-    "finding": "plan-forge-manual.html: broken link \"../integrations/foundry-evaluations.html\" (file not found: docs/integrations/foundry-evaluations.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/integrations/foundry-evaluations.md in the generated offline export."
-  },
-  {
     "finding": "plan-forge-manual.html: broken link \"../../blog/the-loop-that-never-ends.html\" (file not found: blog/the-loop-that-never-ends.html)",
     "reason": "Published-site-only Plan Forge blog article referenced by the generated offline export."
   },
   {
     "finding": "plan-forge-manual.html: broken link \"../../blog/unified-system.html\" (file not found: blog/unified-system.html)",
-    "reason": "Published-site-only Plan Forge blog article referenced by the generated offline export."
+    "reason": "Duplicate reference to the same published-site-only blog article in the generated offline export."
   },
   {
     "finding": "plan-forge-manual.html: broken link \"../../blog/unified-system.html\" (file not found: blog/unified-system.html)",
@@ -77,7 +49,7 @@
   },
   {
     "finding": "remote-bridge.html: broken link \"../../blog/unified-system.html\" (file not found: blog/unified-system.html)",
-    "reason": "Published-site-only Plan Forge blog article; the framework source checkout does not contain the site blog."
+    "reason": "Duplicate reference to the same published-site-only Plan Forge blog article."
   },
   {
     "finding": "remote-bridge.html: broken link \"../../blog/unified-system.html\" (file not found: blog/unified-system.html)",
@@ -85,14 +57,10 @@
   },
   {
     "finding": "spec-kit-interop.html: broken link \"../../blog/spec-kit-plan-forge.html\" (file not found: blog/spec-kit-plan-forge.html)",
-    "reason": "Published-site-only Plan Forge blog article; the framework source checkout does not contain the site blog."
+    "reason": "Duplicate reference to the same published-site-only Plan Forge blog article."
   },
   {
     "finding": "spec-kit-interop.html: broken link \"../../blog/spec-kit-plan-forge.html\" (file not found: blog/spec-kit-plan-forge.html)",
     "reason": "Duplicate reference to the same published-site-only Plan Forge blog article."
-  },
-  {
-    "finding": "writing-plans.html: broken link \"../integrations/github-rulesets.html\" (file not found: docs/integrations/github-rulesets.html)",
-    "reason": "Published-site HTML counterpart of tracked docs/integrations/github-rulesets.md."
   }
 ]

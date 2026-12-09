@@ -41,7 +41,7 @@
         </div>
 
         <h2 id="orientation">Orientation</h2>
-        <p>Plan Forge reads roughly 40 environment variables across nine subsystems. Most have sensible defaults; the only ones you typically set yourself are <strong>provider API keys</strong> (so the orchestrator can call a model) and <strong>server ports</strong> (if 3100/3101 conflict with something else on your machine).</p>
+        <p>Plan Forge reads more than 40 environment variables across ten subsystems. Most have sensible defaults; the ones you typically set yourself are <strong>provider credentials</strong>, optional local or Foundry endpoints, and <strong>server ports</strong> (if 3100/3101 conflict with something else on your machine).</p>
 
         <div class="overflow-x-auto mb-8">
           <table class="manual-table">
@@ -49,6 +49,7 @@
             <tbody>
               <tr><td><a href="#provider-api-keys"><strong>Provider API keys</strong></a></td><td>Always, at least one model provider must be configured.</td></tr>
               <tr><td><a href="#azure-openai"><strong>Azure OpenAI</strong></a></td><td>Only when routing through Azure OpenAI instead of the model vendor's public API.</td></tr>
+              <tr><td><a href="#local-foundry"><strong>Local models and Foundry</strong></a></td><td>Only for an explicitly selected local endpoint or an enabled optional Foundry operation.</td></tr>
               <tr><td><a href="#server-ports"><strong>Server ports and network</strong></a></td><td>Only if the default ports collide or you need to harden the bridge.</td></tr>
               <tr><td><a href="#project-runtime"><strong>Project and runtime</strong></a></td><td>Mostly internal (set by tests or by <code>pforge</code> itself).</td></tr>
               <tr><td><a href="#orchestrator-timing"><strong>Orchestrator timing</strong></a></td><td>Tuning gate or worker timeouts on slow CI runners.</td></tr>
@@ -98,6 +99,24 @@
               <tr><td><code>AZURE_SUBSCRIPTION_ID</code></td><td>string (GUID)</td><td><em>(none)</em></td><td>per-user</td><td>Foundry quota preflight or any Azure-RM call.</td><td>Not secret.</td></tr>
               <tr><td><code>AZURE_RESOURCE_GROUP</code></td><td>string</td><td><em>(none)</em></td><td>per-user</td><td>Foundry quota preflight needs the resource group.</td><td>Not secret.</td></tr>
               <tr><td><code>AZURE_AUTH_MODE</code></td><td>string</td><td><em>(unset)</em></td><td>per-user</td><td>Switching between key-based and identity-based auth. Common values: <code>managed-identity</code>, <code>service-principal</code>, <code>cli</code>.</td><td>Not secret.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="local-foundry">Local models and optional Foundry</h2>
+        <p><code>local/&lt;model&gt;</code> names an existing OpenAI-compatible endpoint for bounded review, analysis, and quorum dry-run roles. Foundry variables are separate: they are read only by the opt-in external-agent registration and evaluation commands.</p>
+
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Variable</th><th>Type</th><th>Default</th><th>Scope</th><th>Set when</th><th>Security</th></tr></thead>
+            <tbody>
+              <tr><td><code>PFORGE_LOCAL_BASE_URL</code></td><td>string (URL)</td><td><code>http://127.0.0.1:11434/v1</code></td><td>per-machine</td><td>You explicitly route a review or analysis request through <code>local/&lt;model&gt;</code>. The URL must be HTTP(S) and cannot contain credentials, query, or fragment components.</td><td>Not secret, but may reveal a private endpoint.</td></tr>
+              <tr><td><code>PFORGE_LOCAL_API_KEY</code> &#128274;</td><td>string</td><td><em>(unset)</em></td><td>per-user</td><td>Your local OpenAI-compatible server requires bearer authentication. Omitted requests carry no <code>Authorization</code> header.</td><td>Secret. Prefer <code>.forge/secrets.json</code>.</td></tr>
+              <tr><td><code>PFORGE_LOCAL_TIMEOUT_MS</code></td><td>number (ms)</td><td><code>300000</code></td><td>per-machine</td><td>A local model's first load or inference needs more (or less) than five minutes.</td><td>Not secret.</td></tr>
+              <tr><td><code>FOUNDRY_ACCESS_TOKEN</code> &#128274;</td><td>string</td><td><em>(unset)</em></td><td>per-user</td><td>You run <code>pforge foundry register|eval</code> and choose an explicit token rather than optional <code>@azure/identity</code> authentication.</td><td>Secret. Never echoed; token scope is <code>https://ai.azure.com/.default</code>.</td></tr>
+              <tr><td><code>FOUNDRY_EVALUATION_MODEL</code></td><td>string</td><td><em>(uses config or second alias)</em></td><td>per-machine</td><td>You want an environment fallback for <code>foundry.evaluationModel</code>. <code>AZURE_AI_MODEL_DEPLOYMENT_NAME</code> is the second fallback.</td><td>Not secret.</td></tr>
+              <tr><td><code>AZURE_AI_MODEL_DEPLOYMENT_NAME</code></td><td>string</td><td><em>(none)</em></td><td>per-machine</td><td>An Azure AI deployment name supplies the evaluator model when no stronger config is present.</td><td>Not secret.</td></tr>
             </tbody>
           </table>
         </div>
@@ -165,7 +184,7 @@
               <tr><td><code>PFORGE_GATE_LINT_STRICT</code></td><td>boolean (1/0)</td><td><code>0</code></td><td>per-session</td><td>You want gate-lint findings to be hard failures rather than warnings.</td><td>Not secret.</td></tr>
               <tr><td><code>PFORGE_DRAIN_ON_INIT</code></td><td>boolean (true/false)</td><td><code>true</code></td><td>per-machine</td><td>You do not want the MCP server to drain the Tempering queue on startup (CI runners that start and stop the server many times).</td><td>Not secret.</td></tr>
               <tr><td><code>PFORGE_ALLOW_MASTER_COMMIT</code></td><td>boolean (1/0)</td><td><em>(unset)</em></td><td>per-session</td><td>You explicitly want to allow a commit on <code>master</code> while a <code>run-plan</code> is active (PreCommit hook normally blocks this).</td><td>Not secret. Discouraged, the guard exists for a reason.</td></tr>
-              <tr><td><code>PFORGE_NETWORK_LOG_ONLY</code></td><td>boolean (1/0)</td><td><code>1</code></td><td>per-session</td><td><code>network.allowed</code> is set and you want the in-process proxy to stay in log-only mode. When <code>1</code>, the proxy records contacted hostnames but does not block connections.</td><td>Not secret. Default-on while allowlist enforcement remains advisory.</td></tr>
+              <tr><td><code>PFORGE_NETWORK_LOG_ONLY</code></td><td>boolean (1/0)</td><td><code>1</code></td><td>per-session</td><td>The orchestrator starts its network proxy for a plan that declares <code>network.allowed</code>. The proxy is log-only when <code>network.enforce</code> is absent/false and blocks unlisted hosts when enforcement is true.</td><td>Not secret. Proxy policy comes from <code>network.enforce</code>; the worker gets this marker as context.</td></tr>
               <tr><td><code>PFORGE_COST_MODEL</code></td><td>string</td><td><em>(auto-detected)</em></td><td>per-session</td><td>You want to pin slice pricing to a specific model (subscription mode, e.g. flat Copilot pricing, or a non-default vendor).</td><td>Not secret.</td></tr>
             </tbody>
           </table>

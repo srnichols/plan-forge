@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copilot SDK v2 Compatibility — Plan Forge</title>
+  <meta name="description" content="Evidence and release boundaries for Plan Forge's lazy Copilot SDK v2 compatibility seam while @github/copilot-sdk v1 remains the installed default." />
+  <link rel="canonical" href="https://planforge.software/research/copilot-sdk-v2-migration.html" />
+  <link rel="icon" type="image/svg+xml" href="../assets/plan-forge-logo.svg" />
+  <link rel="stylesheet" href="../assets/tailwind.built.css" />
+  <link rel="stylesheet" href="../assets/shared.css" />
+</head>
+<body class="bg-slate-950 text-slate-300 min-h-screen">
+  <nav class="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-slate-800/60">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="../index.html"><img src="../assets/plan-forge-logo.svg" alt="Plan Forge" class="h-7 w-auto" /></a>
+      <div class="flex items-center gap-5 text-sm">
+        <a href="../docs.html" class="text-slate-400 hover:text-slate-100">Documentation</a>
+        <a href="../capabilities.html#platform-alignment" class="text-slate-400 hover:text-slate-100">Capabilities</a>
+        <a href="../manual/" class="text-forge-400 hover:text-forge-300 font-semibold">Manual</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <p class="text-xs font-bold tracking-[0.18em] uppercase text-blue-400 mb-3">Research note · verified 2026-12-08</p>
+    <h1 class="text-4xl font-black text-white mb-4">Copilot SDK v2 Compatibility</h1>
+    <p class="text-lg text-slate-400 mb-8">v3.36.0 adds a lazy adapter for operators who separately install <code>@microsoft/copilot-sdk</code> v2. It does <strong class="text-slate-200">not</strong> replace Plan Forge's declared <code>@github/copilot-sdk</code> v1 dependency.</p>
+
+    <div class="rounded-2xl border border-blue-500/25 bg-blue-500/[0.06] p-5 mb-10">
+      <p class="text-sm text-slate-300"><strong class="text-blue-300">Decision:</strong> preserve the installed v1 route and all v1-shaped worker contracts. Prefer v2 only when that package is actually installed, and fail explicitly if an installed v2 package is broken rather than hiding it behind fallback.</p>
+    </div>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Package evidence</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse">
+          <thead><tr class="border-b border-slate-700 text-left"><th class="py-2 pr-4">Surface</th><th class="py-2">Verified value</th></tr></thead>
+          <tbody class="text-slate-400">
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">V2 package</td><td><code>@microsoft/copilot-sdk</code> 2.0.10</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">V1 package</td><td><code>@github/copilot-sdk</code> 1.0.34, published but deprecated</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">Node engine</td><td><code>^20.19.0 || &gt;=22.12.0</code>; Plan Forge's <code>&gt;=22.12.0</code> remains compatible</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">Protocol</td><td>4</td></tr>
+            <tr><td class="py-3 pr-4">Material install change</td><td>The v2 main JavaScript package is about 5.3 MB; the matching native runtime adds roughly 220&ndash;236 MiB.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Compatibility mapping</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse">
+          <thead><tr class="border-b border-slate-700 text-left"><th class="py-2 pr-4">Established Plan Forge input</th><th class="py-2">V2 form used by the adapter</th></tr></thead>
+          <tbody class="text-slate-400">
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>onPermissionRequest</code></td><td><code>permissions.onRequest</code></td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>onEvent</code></td><td><code>events.onEvent</code></td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">client <code>workingDirectory</code></td><td>spawned runtime <code>workingDirectory</code></td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>copilot-cli</code> mode</td><td>explicit <code>coding-agent</code> mode</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>RuntimeConnection.forStdio</code></td><td><code>RuntimeConnection.forSpawnedStdio</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-slate-400 mt-4">V2 session model, working directory, auto-tier, and session ID move to the session/create root expected by v2. Compatible event and permission envelopes are normalized before the existing worker sees them.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">What remains out of scope</h2>
+      <ul class="list-disc list-inside space-y-3 text-slate-400">
+        <li>The v2 singular session <code>provider</code> option does not exist. Existing BYOK remains on Plan Forge's direct-API route.</li>
+        <li>Named v2 <code>inference.providers</code>/<code>inference.models</code> routing is not part of the compatibility seam.</li>
+        <li>The package swap, native-runtime install footprint, lockfile migration, and real v2 parity run require separate owner approval.</li>
+        <li>The default routing, pricing sync, and dependency checks remain on v1 in v3.36.0.</li>
+      </ul>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Fallback and diagnostics</h2>
+      <ul class="list-disc list-inside space-y-3 text-slate-400">
+        <li>Load <code>@microsoft/copilot-sdk</code> lazily when present.</li>
+        <li>Fall back to v1 only when v2 is genuinely absent, not when v2 exists and fails to load.</li>
+        <li>Return <code>SDK_NOT_INSTALLED</code> with both package names when neither package exists.</li>
+        <li>Expose package, version, and deprecation diagnostics without making routing depend on those diagnostics.</li>
+        <li>Use the adapter for slice sessions and live model discovery.</li>
+      </ul>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm mt-6"><code>{
+  "routing": {
+    "copilotSdk": "off"
+  }
+}</code></pre>
+      <p class="text-sm text-slate-400 mt-3"><code>"off"</code> is the immediate operator rollback to the existing Copilot CLI spawn route.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">Default-swap gate</h2>
+      <p class="text-slate-400">Before a future release changes the installed dependency, it must prove clean installation on every CI platform, real create/resume/permission/timeout behavior, token extraction and output parity, live-model discovery parity, the native runtime footprint, BYOK isolation, and a clean full test sweep. The change also needs release notes that call out the runtime-size and separate-process hosting decisions.</p>
+    </section>
+
+    <footer class="border-t border-slate-800 pt-6 text-sm text-slate-500">
+      Source: <a href="https://github.com/srnichols/plan-forge/blob/master/docs/research/copilot-sdk-v2-migration.md" class="text-forge-400 hover:underline">copilot-sdk-v2-migration.md on GitHub</a>.
+    </footer>
+  </main>
+</body>
+</html>

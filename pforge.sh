@@ -10,7 +10,7 @@ find_repo_root() {
     local dir
     dir="$(pwd)"
     while [ "$dir" != "/" ]; do
-        if [ -d "$dir/.git" ]; then
+        if [ -e "$dir/.git" ]; then
             echo "$dir"
             return 0
         fi

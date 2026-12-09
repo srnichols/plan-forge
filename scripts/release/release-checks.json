@@ -60,6 +60,7 @@
     { "label": "MCP tools carry derived annotations (3.36.0)", "path": "pforge-mcp/server/tool-definitions.mjs", "contains": "buildToolAnnotations" },
     { "label": "PowerShell CLI has Foundry dispatch (3.36.0)", "path": "pforge.ps1", "contains": "function Invoke-Foundry" },
     { "label": "Bash CLI has Foundry dispatch (3.36.0)", "path": "pforge.sh", "contains": "cmd_foundry()" },
+    { "label": "Bash CLI recognizes linked worktree .git files (3.36.1)", "path": "pforge.sh", "contains": "if [ -e \"$dir/.git\" ]; then" },
     { "label": "Forge-Master identifies itself to the Copilot runtime (3.31)", "path": "pforge-master/src/providers/copilot-sdk-tools.mjs", "contains": "integrationName: \"forge-master\"" },
     { "label": "live Copilot model list (3.31)", "path": "pforge-mcp/orchestrator/copilot-live-models.mjs" },
     { "label": "SDK auto tiers for auto slices (3.31)", "path": "pforge-mcp/orchestrator/auto-tier.mjs" },

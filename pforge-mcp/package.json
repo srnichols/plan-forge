@@ -1,6 +1,6 @@
 {
   "name": "plan-forge-mcp",
-  "version": "3.36.1",
+  "version": "3.36.2-dev",
   "main": "server.mjs",
   "type": "module",
   "engines": {

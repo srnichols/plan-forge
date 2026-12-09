@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Plan Forge Manual — Complete Offline Edition</title>
-  <meta name="description" content="Plan Forge Manual — complete single-page offline edition. 79 chapters and appendices. Generated 2026-10-28 22:15:10 UTC." />
+  <meta name="description" content="Plan Forge Manual — complete single-page offline edition. 79 chapters and appendices. Generated 2026-12-09 01:55:58 UTC." />
   <meta name="generator" content="Plan Forge export.mjs" />
   <link rel="icon" type="image/svg+xml" href="../assets/plan-forge-logo.svg" />
   <link rel="stylesheet" href="../assets/tailwind.built.css" />
@@ -124,8 +124,8 @@
   <h1>📚 Plan Forge Manual</h1>
   <p class="export-subtitle">Complete offline edition &mdash; 79 chapters &amp; appendices</p>
   <p class="export-meta">
-    Generated 2026-10-28 22:15:10 UTC
-    &middot; content hash <code>10f92fce038bf0bb</code>
+    Generated 2026-12-09 01:55:58 UTC
+    &middot; content hash <code>adff4ebf86651fe0</code>
     &middot; vv3.6.2
     &middot; <a href="https://planforge.software/" rel="noopener">Main site ↗</a>
     &middot; <a href="index.html">Online version ↗</a>
@@ -609,7 +609,7 @@
         <ul>
           <li><strong>The problem.</strong> Vibe coding clears the 80&percnt; demo bar fast and stalls at the 20&percnt; that ships, tests, interfaces, DTOs, typed exceptions, cancellation, audit. The <a href="what-is-plan-forge.html#evidence">.NET A/B test</a> measured the gap at <strong>99 vs 44</strong> on structural quality, same model, same time budget.</li>
           <li><strong>The fix.</strong> Four named loops, Smelt (intake), Forge (execute), Guard (post-deploy defence), Learn (memory), each with its own concrete artifacts, gates, and hand-offs. The pipeline reads like a workshop, not a black box.</li>
-          <li><strong>The receipt.</strong> The Phase-MEMORY-QA plan (7 slices, full E2E, mock OpenBrain, lattice callers, hallmark show/verify, backward-compat checks) ran for <strong>&dollar;0.07 total in ~51 minutes</strong>, 100&percnt; on Sonnet-4.6, no escalation, zero failed slices. See the <a href="memory-system.html#the-payoff">payoff section of the Memory chapter</a> for the full breakdown.</li>
+          <li><strong>The receipt.</strong> The Phase-MEMORY-QA plan (7 slices, full E2E, mock OpenBrain, lattice callers, hallmark show/verify, backward-compat checks) ran for <strong>&dollar;0.07 total in ~51 minutes</strong>, 100&percnt; on Sonnet-4.6, no escalation, zero failed slices. See the <a href="memory-system.html#four-pieces">payoff section of the Memory chapter</a> for the full breakdown.</li>
         </ul>
         <p class="text-sm text-slate-500"><strong>Read more &rarr;</strong> <a href="foreword.html">Foreword &mdash; From Impossible to Seven Minutes</a> (10 min, the year-long story behind the receipt).</p>
 
@@ -2252,6 +2252,7 @@ cd my-project-plans</code></pre>
         </div>
 
         <p>The wizard detects your tech stack (or uses the preset you specify), creates <code>.github/</code> with instruction files, agents, prompts, skills, and hooks, generates <code>.forge.json</code>, and sets up <code>.vscode/settings.json</code>.</p>
+        <p>Setup also writes a workspace-root <code>.mcp.json</code> beside <code>.vscode/mcp.json</code>. Both contain the same Plan Forge server entry; the root file is the portable Copilot-client form, while the older VS Code and Claude-specific files remain unchanged. The operation is a merge, not an overwrite. <code>pforge update</code> adds a missing root file without replacing servers the project already declared.</p>
 
         <div class="callout callout-tip">
           <strong>Adding to an Existing Project</strong><br>
@@ -2332,6 +2333,7 @@ cd my-project-plans</code></pre>
 └── copilot-instructions.md     (master config)
 
 .forge.json                     (project configuration)
+.mcp.json                       (portable workspace-root MCP config)
 .vscode/settings.json           (Copilot settings)
 docs/plans/
 ├── DEPLOYMENT-ROADMAP.md       (phase tracker)
@@ -2340,7 +2342,7 @@ pforge.ps1 / pforge.sh          (CLI scripts)</code></pre>
         </div>
 
         <div class="callout callout-info">
-          <strong>Note on hook names.</strong> Plan Forge ships lifecycle hooks named <code>PreDeploy</code>, <code>PreCommit</code>, <code>PreAgentHandoff</code>, and <code>PostSlice</code> (plus the <code>plan-forge.json</code> hook config). These are <em>not</em> the same as Claude Code's hook names (<code>SessionStart</code>, <code>PreToolUse</code>, etc.), if you're coming from Claude Code, the trigger semantics differ. See <a href="../../.github/hooks/plan-forge.json"><code>.github/hooks/plan-forge.json</code></a> for the live configuration.
+          <strong>Note on hook names.</strong> Plan Forge ships lifecycle hooks named <code>PreDeploy</code>, <code>PreCommit</code>, <code>PreAgentHandoff</code>, and <code>PostSlice</code> (plus the <code>plan-forge.json</code> hook config). These are <em>not</em> the same as Claude Code's hook names (<code>SessionStart</code>, <code>PreToolUse</code>, etc.), if you're coming from Claude Code, the trigger semantics differ. See the <a href="https://github.com/srnichols/plan-forge/blob/master/templates/.github/hooks/plan-forge.json"><code>templates/.github/hooks/plan-forge.json</code></a> source for the live configuration.
         </div>
 
         <!-- ─── Verify with Smith ─── -->
@@ -2527,6 +2529,16 @@ Setup Health:
         </div>
 
         <p>"Anything related to users" gives the AI free rein to refactor 20 files. "Don't break things" isn't enforceable. Be specific about paths, and list forbidden actions as concrete file patterns. That's how you get lasagna code, clean layers, each with a purpose, instead of spaghetti where everything touches everything.</p>
+
+        <h3 id="scope-enforcement">Permission and scope policy</h3>
+        <p>A Scope Contract is also a runtime boundary. Put tool and network policy in the plan frontmatter when the slice needs a tighter worker:</p>
+        <pre><code>---
+tools.deny: [forge_anvil_dlq_drain, forge_abort]
+network.allowed: [api.github.com, registry.npmjs.org]
+network.enforce: true
+---</code></pre>
+        <p>The SDK worker rejects unknown permission kinds by default, denies listed tools, and enforces the host allowlist for URL requests when <code>network.enforce</code> is true. URL and MCP decisions are recorded as bounded <code>permission-decision</code> events without request content.</p>
+        <p>Changed paths are classified by <code>.forge.json#scope.enforce</code>: <code>off</code> preserves the legacy all-outside check, <code>warn</code> (default) records mixed out-of-scope paths without changing pass/fail, and <code>strict</code> fails any path outside the slice scope plus <code>scope.allowExtra</code>. Forbidden paths fail in every mode. No mode reverts the files; the operator decides recovery. See the <a href="../integrations/github-rulesets.html">GitHub ruleset and CI recipes</a> for the same boundary at pull-request time.</p>
 
         <!-- ─── Slicing Strategy ─── -->
         <h2 id="slicing">Slicing Strategy</h2>
@@ -4879,7 +4891,7 @@ forge_diagnose({ file: "src/auth/token-validator.ts", models: "grok-4.20-0309-no
             <tbody>
               <tr><td><code>--yes</code>, <code>-y</code></td><td>boolean</td><td>Skip the "Install vX.Y.Z now? [Y/n]" confirmation prompt. Before v3.31.2, the update it started still asked its own question and, with nobody to answer, cancelled; on those versions run <code>pforge self-update --yes --force</code> unattended</td></tr>
               <tr><td><code>--dry-run</code></td><td>boolean</td><td>Print what would happen (target tag, downgrade detection) without writing anything</td></tr>
-              <tr><td><code>--force</code></td><td>boolean</td><td>Heal an already-current install — reinstalls the latest tagged release even when the local VERSION matches. Useful when a corrupt <code>-dev</code> tarball needs replacing</td></tr>
+              <tr><td><code>--force</code></td><td>boolean</td><td>Heal an already-current install — reinstalls the latest tagged release even when the local VERSION matches. Useful when a corrupt <code>-dev</code> tarball needs replacing. It needs the version it would install, so it needs a successful check (or a cached answer under 24 hours old); without one it prints why and exits 2</td></tr>
               <tr><td><code>--downgrade</code></td><td>boolean</td><td>Required with <code>--force</code> when the latest release is OLDER than the local version (e.g. recovering from a manual VERSION edit). Without it, <code>self-update</code> refuses to silently downgrade.</td></tr>
               <tr><td><code>--verify</code></td><td>boolean</td><td><strong>v3.20.0+</strong> — After a successful update, runs <code>pforge check</code> and <code>pforge smith</code> in subprocesses against the freshly-installed wrapper. Exits non-zero if either fails. Composes with every other flag.</td></tr>
               <tr><td><code>--overwrite-customized</code></td><td>boolean</td><td><strong>v3.28.0+</strong> — Passed to <code>pforge update</code>: also replace guidance files you edited, backing each one up first.</td></tr>
@@ -4900,6 +4912,10 @@ pforge self-update --force --verify             # heal + verify</code></pre>
 
           <div class="callout callout-info" class="callout-sm">
             <strong>Why <code>--verify</code> spawns subprocesses</strong>: When <code>pforge.ps1</code> / <code>pforge.sh</code> are updated in-place, the running shell still has the OLD wrapper code loaded in memory (Issue #177). <code>--verify</code> shells out to <code>pwsh -File pforge.ps1 check</code> / <code>bash pforge.sh check</code> so the just-installed wrapper is the one that does the verification.
+          </div>
+
+          <div class="callout callout-info" class="callout-sm">
+            <strong>When GitHub refuses the check (v3.35.6+)</strong>: GitHub allows an address 60 anonymous API requests an hour, and everyone behind a shared egress address spends the same 60. <code>self-update</code> sends <code>GITHUB_TOKEN</code>, then <code>GH_TOKEN</code>, when one is set, which raises the limit to 5,000 an hour. When the check is refused anyway it exits 2 and says what happened: a rate limit with when it resets (or how long GitHub asks to wait, for a secondary limit) and, for a request that carried no token and ran into the hourly limit, to set one, or, if a token variable is set to a value that cannot be a token, which variable and that it was not sent; a dead network, a timeout, or a check turned off by <code>PFORGE_NO_UPDATE_CHECK</code>. None of these is reported as "Already current". If <code>.forge/update-check.json</code> holds an answer from an earlier check that is under 24 hours old, <code>self-update</code> uses it and says which check it used; the entry <code>pforge update</code> writes for the version it installed is not such an answer, and neither is a <code>-dev</code> version.
           </div>
         </div>
 
@@ -5551,10 +5567,11 @@ tools: ["read_file", "grep_search", "semantic_search"]
 
       <!-- ─── Lifecycle Hooks Reference ─── -->
       <h2 id="lifecycle-hooks">Lifecycle Hooks Reference</h2>
-      <p>Plan Forge fires <strong>eight lifecycle hooks</strong> across three buckets. The Copilot session hooks live in <code>.github/hooks/plan-forge.json</code> and run during every agent turn; the LiveGuard / orchestration hooks are configured in <a href="forge-json-reference.html#hooks"><code>.forge.json#hooks</code></a> and fire during plan execution; the plan-execution guard is a single Node script that runs ahead of every commit during <code>pforge run-plan</code>. The tables below are the normative reference, every hook the orchestrator knows about, what triggers it, what it can block, and where to configure it. The canonical ordered list of hook names is the <code>HOOK_PASCAL</code> array in <a href="https://github.com/srnichols/plan-forge/blob/planning/main/pforge-mcp/enums.mjs"><code>pforge-mcp/enums.mjs</code></a> — both <code>pforge smith</code> (PowerShell + bash) and the orchestrator read from this single source of truth.</p>
+      <p>Plan Forge fires session, orchestration, and commit-time hooks across three buckets. The Copilot session hooks live in the version-1 <code>.github/hooks/plan-forge.json</code> and run during an agent turn; LiveGuard / orchestration hooks are configured in <a href="forge-json-reference.html#hooks"><code>.forge.json#hooks</code></a>; and <code>.github/hooks/PreCommit.mjs</code> reads its ordered chain from <code>.github/hooks/plan-forge/precommit.json</code>. The tables below are the normative reference for trigger, behavior, blocking, and configuration. The canonical ordered list of hook names is the <code>HOOK_PASCAL</code> array in <a href="https://github.com/srnichols/plan-forge/blob/planning/main/pforge-mcp/enums.mjs"><code>pforge-mcp/enums.mjs</code></a>.</p>
 
       <h3 id="hooks-copilot-session">Copilot session hooks</h3>
-      <p>Configured in <code>.github/hooks/plan-forge.json</code>. Scripts live in <code>.github/hooks/scripts/</code> with a <code>.sh</code> POSIX variant and a <code>.ps1</code> Windows variant; the hook runner picks the right one per host. The default timeout for each hook is shown in the <strong>Timeout</strong> column, long-running scripts that exceed it are killed and skipped (not failed).</p>
+      <p>Configured in <code>.github/hooks/plan-forge.json</code> as <code>{ "version": 1, "hooks": ... }</code>. Every event is an array of command entries. Scripts live in <code>.github/hooks/scripts/</code> with <code>.sh</code> and <code>.ps1</code> variants; the host selects the field for its platform. The Forbidden-Actions deny contains both the top-level <code>permissionDecision</code> shape and the legacy nested <code>hookSpecificOutput</code> shape. A malformed hook input allows with a warning; a hook process crash is handled by the host's fail-closed command-hook contract.</p>
+      <p>On Copilot CLI prompt runs, repository hooks are skipped unless the folder is trusted. <code>--allow-all</code> and <code>--allow-all-tools</code> do not grant folder trust; use the Copilot host's trusted-folder workflow. Plan Forge does not silently pass <code>--trust-folder</code>. Its SDK permission policy, scope enforcement, and validation gates remain active even when a host skipped repository hooks.</p>
 
       <div class="overflow-x-auto mb-6">
         <table class="manual-table">
@@ -5652,7 +5669,7 @@ tools: ["read_file", "grep_search", "semantic_search"]
       <p class="text-sm text-slate-400 mb-6">To disable a LiveGuard hook, set the corresponding block in <code>.forge.json</code> to <code>{ "enabled": false }</code> or, for finer-grained control, lower its threshold (e.g. <code>blockOnSecrets: false</code> keeps the PreDeploy scan running but downgrades it to advisory). Full schema in <a href="forge-json-reference.html#hooks">Appendix T &mdash; hooks</a>.</p>
 
       <h3 id="hooks-plan-execution">Plan-execution guard</h3>
-      <p>One special hook lives outside both buckets above: <code>PreCommit.mjs</code> is a Node script in <code>.github/hooks/</code> that runs synchronously before every commit during <code>pforge run-plan</code>. It now executes an ordered <strong>PreCommit chain</strong> declared in <code>hooks.preCommit.chain[]</code>. The built-in chain starts with <code>master-branch-reject</code> (refuse interactive commits on <code>master</code>/<code>main</code>) and then <code>diff-classify</code> (run <code>forge_diff_classify</code> against the staged diff). The first non-zero exit aborts the commit.</p>
+      <p>One special hook lives outside both buckets above: <code>.github/hooks/PreCommit.mjs</code> runs during <code>pforge run-plan</code> and reads an ordered chain from <code>.github/hooks/plan-forge/precommit.json</code>. The built-in chain contains <code>master-reject</code>, <code>diff-classify</code>, and <code>error-catalog</code>; the first blocking result aborts the commit. <code>pforge update</code> extracts a legacy <code>plan-forge.json#hooks.preCommit.chain</code> without losing user entries. The legacy location remains readable for two minor releases and emits a one-line deprecation warning.</p>
 
       <div class="overflow-x-auto mb-6">
         <table class="manual-table">
@@ -5661,9 +5678,9 @@ tools: ["read_file", "grep_search", "semantic_search"]
             <tr>
               <td><code>PreCommit</code></td>
               <td>Before every <code>git commit</code> during <code>pforge run-plan</code>.</td>
-              <td>Runs each <code>hooks.preCommit.chain[]</code> entry in order. The default chain begins with <code>master-branch-reject</code> (blocks unauthorized commits on <code>master</code>/<code>main</code>) and then <code>diff-classify</code> (blocks high/critical findings from <code>forge_diff_classify</code>). First non-zero exit aborts the chain.</td>
+              <td>Runs each <code>plan-forge/precommit.json#chain[]</code> entry in order. A blocking entry aborts the chain.</td>
               <td><strong>Yes</strong></td>
-              <td>Set <code>PFORGE_ALLOW_MASTER_COMMIT=1</code> for one invocation, or edit <code>.forge.json#hooks.preCommit.chain</code> to add/remove entries. Discouraged, the defaults exist because LiveGuard runs caught several accidental-master-commit incidents in the v3.3.x sweeps.</td>
+              <td>Set <code>PFORGE_ALLOW_MASTER_COMMIT=1</code> for one invocation, or edit <code>.github/hooks/plan-forge/precommit.json</code> to add/remove entries. <code>.forge.json#hooks.preCommit.rejectMasterDuringRun</code> controls only the built-in default-branch rejection.</td>
             </tr>
           </tbody>
         </table>
@@ -5673,13 +5690,13 @@ tools: ["read_file", "grep_search", "semantic_search"]
       <p>When the orchestrator needs to fire a hook, it looks for configuration in this order, first source that yields a non-empty value wins, with a built-in default at the end:</p>
       <ol class="space-y-2 mb-6 ml-6 list-decimal">
         <li><strong>Environment override</strong>, e.g. <code>PFORGE_DISABLE_TEMPERING=1</code>, <code>PFORGE_ALLOW_MASTER_COMMIT=1</code>, <code>PFORGE_QUORUM_TURN=1</code>. See <a href="environment-variables-reference.html#feature-toggles">Appendix U &mdash; Feature Toggles</a> and <a href="environment-variables-reference.html#cli-internal">CLI Internal</a> for the full list.</li>
-        <li><strong>Project config</strong>, the matching block in <code>.forge.json#hooks</code> for LiveGuard hooks, or the matching entry in <code>.github/hooks/plan-forge.json</code> for session hooks.</li>
+        <li><strong>Project config</strong>, the matching block in <code>.forge.json#hooks</code> for LiveGuard hooks, the entry in <code>.github/hooks/plan-forge.json</code> for session hooks, or <code>.github/hooks/plan-forge/precommit.json</code> for the commit chain.</li>
         <li><strong>Hook script presence</strong>, for session hooks, a missing <code>.sh</code>/<code>.ps1</code> file is treated as "hook disabled" rather than an error. This lets you delete an unused hook script without editing the JSON.</li>
         <li><strong>Built-in default</strong>, bakes into <code>orchestrator.mjs</code>. The defaults are deliberately conservative: every hook is enabled, every blocking hook actually blocks, every advisory hook actually emits its advisory.</li>
       </ol>
 
       <h3 id="hooks-writing">Writing a custom hook</h3>
-      <p>You can add scripts to existing buckets without modifying the orchestrator. For session hooks, drop a new script into <code>.github/hooks/scripts/</code> and append an entry to the appropriate array in <code>plan-forge.json</code>; the next agent session picks it up. For LiveGuard hooks, the contract is fixed by the orchestrator, you can't add new ones, but you can swap a hook's behavior by wrapping the underlying tool (e.g. point <code>hooks.preDeploy.scanSince</code> at a wider git range, or pre-populate <code>.forge/secret-scan-cache.json</code> with a custom scanner's output).</p>
+      <p>You can add scripts to existing buckets without modifying the orchestrator. For session hooks, add a command entry to the appropriate array in <code>plan-forge.json</code>. For commit-time checks, append a command to <code>plan-forge/precommit.json</code>. For LiveGuard hooks, the contract is fixed by the orchestrator, but you can tune the existing behavior or wrap a tool behind its config.</p>
 
       <p class="text-sm text-slate-400 mb-6">A representative custom <code>SessionStart</code> hook that injects organization-specific reminders lives in <a href="https://github.com/srnichols/plan-forge/blob/master/templates/.github/hooks/scripts/session-start.ps1" rel="noopener">templates/.github/hooks/scripts/session-start.ps1</a>, copy it and edit the <code>$reminders</code> block. The script must emit a single line of JSON in the form <code>{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"..."}}</code> for the agent host to honor the injection.</p>
 
@@ -6664,7 +6681,7 @@ pforge ext list
 pforge ext remove healthcare-compliance</code></pre>
       </div>
 
-        <p class="text-sm text-slate-500 mt-8">📄 Full reference: <a href="../EXTENSIONS.html">Extensions guide</a>, <a href="https://github.com/srnichols/plan-forge/blob/master/extensions/PUBLISHING.md" rel="noopener">PUBLISHING.md on GitHub</a></p>
+        <p class="text-sm text-slate-500 mt-8">📄 Full reference: <a href="https://github.com/srnichols/plan-forge/blob/master/docs/EXTENSIONS.md" rel="noopener">Extensions guide</a>, <a href="https://github.com/srnichols/plan-forge/blob/master/extensions/PUBLISHING.md" rel="noopener">PUBLISHING.md on GitHub</a></p>
       <div id="chapter-prev-next" class="chapter-nav"></div>
     </div>
 </section>
@@ -7260,6 +7277,7 @@ ArgumentException.ThrowIfNullOrWhiteSpace(customerName);</code></pre>
 
       <h3>Copilot SDK route</h3>
       <p>Since v3.29, Copilot-servable models (<code>gpt-*</code> and Copilot-served Grok) run through <code>@github/copilot-sdk</code> instead of a spawned Copilot CLI. If the SDK cannot start, the run falls back to the CLI. Claude models are not affected and keep the CLI route.</p>
+      <p>The v2 compatibility seam is lazy. Plan Forge still declares <code>@github/copilot-sdk</code> as the default dependency; if an operator separately installs <code>@microsoft/copilot-sdk</code>, the adapter maps v2's explicit mode, nested event/permission options, and session shapes onto the worker's established contract. A broken installed v2 package fails explicitly rather than silently falling back. The default dependency swap is a separate migration, documented in <a href="../research/copilot-sdk-v2-migration.html"><code>copilot-sdk-v2-migration.md</code></a>.</p>
       <p>On the same tasks and model, the SDK route cost 33–36% less, read about 46% fewer input tokens and finished in about half the time. It loads less context per turn. You can measure it in your own setup with <code>node scripts/benchmark/sdk-parity.mjs</code>.</p>
       <p>To keep spawning the CLI, opt out:</p>
       <pre><code>{
@@ -7291,6 +7309,17 @@ ArgumentException.ThrowIfNullOrWhiteSpace(customerName);</code></pre>
 
       <p>Per-slice telemetry now records <code>host</code>, <code>billingSurface</code>, and <code>billingWarning</code> in <code>slice-N.json</code> so cost aggregation can distinguish flat subscription CLIs, Copilot AI-credit token spend, and direct provider API spend in the Cost Report.</p>
 
+      <h2 id="routing-evidence">Routing Evidence and Bounded Records</h2>
+      <p>Every successful or failed slice result carries a <code>routing</code> object with the chosen model, source, reason, and at most eight considered candidates. The record explains override, host preference, history, availability, fallback, and escalation choices without storing prompts, responses, tokens, or secrets. <code>forge_plan_status</code> returns only a bounded summary; the full record remains in the run artifact.</p>
+      <p><code>forge_cost_report</code> and <code>pforge cost --scorecard</code> aggregate accepted slices into a top-ten outcome scorecard: acceptance rate, first-pass rate, retry rate, gate-failure count, cost per accepted slice, and median duration. Historical rows are not quality judgments by themselves; the exact gate outcome remains authoritative.</p>
+
+      <h2 id="local-and-azure-providers">Local and Azure-Routed Providers</h2>
+      <p>Prefix a review/analysis model with <code>local/</code> to call an existing OpenAI-compatible server through <code>PFORGE_LOCAL_BASE_URL</code>. Local models are never slice-execution workers, carry no tool loop, and report provider usage as <code>null</code> when the server omits it. Cost is zero for the model API call, not for the operator's hardware or hosting. See <a href="../integrations/local-models.html">the local-model guide</a>.</p>
+      <p>For an Azure model-router deployment, Plan Forge attributes the response to the model named by the endpoint and adds only a dated operator-configured router fee. The default fee is <code>null</code>, which means unknown rather than zero. Deployment-to-model overrides live in <code>.forge/foundry-deployments.json</code>; they do not add a provider dependency.</p>
+
+      <h2 id="optional-foundry">Optional Foundry Commands</h2>
+      <p><code>pforge eval export</code> is offline and creates one JSONL outcome row per slice. Foundry network commands remain behind <code>foundry.enabled: true</code>: <code>pforge foundry register</code> defaults to dry-run, and <code>pforge foundry eval</code> returns <code>Skipped</code> unless <code>--include-content</code> is explicit. Configuration, authentication, timeout, and service failures return <code>Unavailable</code>; none are treated as a pass. See <a href="../integrations/foundry-evaluations.html">the Foundry evaluation guide</a>.</p>
+
       <h2 id="cost-optimization">Cost Optimization</h2>
       <p>The orchestrator tracks model performance in <code>.forge/model-performance.json</code>, success rate, average cost, and duration per model. It auto-selects the cheapest model with &gt;80% historical pass rate.</p>
 
@@ -7305,7 +7334,7 @@ ArgumentException.ThrowIfNullOrWhiteSpace(customerName);</code></pre>
 
       <ul>
         <li><strong>Preview costs</strong>: <code>pforge run-plan --estimate docs/plans/Phase-7.md</code></li>
-        <li><strong>Review spend</strong>: <code>pforge cost</code> or Dashboard Cost tab</li>
+        <li><strong>Review spend and outcomes</strong>: <code>pforge cost</code>, <code>pforge cost --scorecard</code>, or Dashboard Cost tab</li>
         <li><strong>Agent-per-slice routing</strong>: Override model per slice with <code>--model</code> flag</li>
         <li><strong>Reduce context</strong>: Use targeted <code>Context:</code> lists per slice (see <a href="writing-plans.html#context">Chapter 4</a>)</li>
       </ul>
@@ -7448,7 +7477,7 @@ pforge run-plan docs/plans/Phase-7.md --dry-run</code></pre>
           <tbody class="text-slate-300">
             <tr><td class="p-2 border-b border-slate-900"><strong>Reflexion</strong> (L7)</td><td class="p-2 border-b border-slate-900">Gate fail → retry</td><td class="p-2 border-b border-slate-900">Next attempt's prompt</td><td class="p-2 border-b border-slate-900">Always on</td></tr>
             <tr><td class="p-2 border-b border-slate-900"><strong>Trajectory</strong> (L8)</td><td class="p-2 border-b border-slate-900">Slice pass</td><td class="p-2 border-b border-slate-900"><code>.forge/trajectories/</code></td><td class="p-2 border-b border-slate-900">Always on</td></tr>
-            <tr><td class="p-2 border-b border-slate-900"><strong>Auto-skill library</strong> (L2)</td><td class="p-2 border-b border-slate-900">Slice pass → next slice</td><td class="p-2 border-b border-slate-900"><code>.forge/auto-skills/</code></td><td class="p-2 border-b border-slate-900">Always on</td></tr>
+            <tr><td class="p-2 border-b border-slate-900"><strong>Auto-skill library</strong> (L2)</td><td class="p-2 border-b border-slate-900">Slice pass → next slice</td><td class="p-2 border-b border-slate-900"><code>.forge/skills-auto/</code></td><td class="p-2 border-b border-slate-900">Always on</td></tr>
             <tr><td class="p-2 border-b border-slate-900"><strong>Adaptive gate synthesis</strong> (L6)</td><td class="p-2 border-b border-slate-900">Pre-flight</td><td class="p-2 border-b border-slate-900">Stdout + Dashboard promotion surface</td><td class="p-2 border-b border-slate-900">Suggest (never mutates plans)</td></tr>
             <tr><td class="p-2 border-b border-slate-900"><strong>Postmortem</strong> (L5)</td><td class="p-2 border-b border-slate-900">Run end</td><td class="p-2 border-b border-slate-900"><code>.forge/plans/&lt;basename&gt;/postmortem-*.json</code></td><td class="p-2 border-b border-slate-900">Always on (retention 10)</td></tr>
             <tr><td class="p-2 border-b border-slate-900"><strong>Federation</strong> (L4-lite)</td><td class="p-2 border-b border-slate-900">Brain miss → cross-repo read</td><td class="p-2 border-b border-slate-900">In-memory recall</td><td class="p-2 border-b border-slate-900">Off (opt-in, absolute local paths)</td></tr>
@@ -7523,7 +7552,7 @@ pforge run-plan docs/plans/Phase-7.md --dry-run</code></pre>
         <ul>
           <li><strong>Module:</strong> <code>pforge-mcp/memory.mjs → writeTrajectory()</code></li>
           <li><strong>Config:</strong> none, always on</li>
-          <li><strong>Storage:</strong> <code>.forge/trajectories/&lt;slice&gt;/&lt;iso&gt;.md</code></li>
+          <li><strong>Storage:</strong> <code>.forge/trajectories/&lt;plan&gt;/slice-&lt;n&gt;.md</code></li>
         </ul>
 
         <!-- Auto-skills -->
@@ -7532,7 +7561,7 @@ pforge run-plan docs/plans/Phase-7.md --dry-run</code></pre>
         <ul>
           <li><strong>Module:</strong> <code>pforge-mcp/memory.mjs → retrieveAutoSkills() / writeAutoSkill()</code></li>
           <li><strong>Config:</strong> none — defaults are Dashboard-editable in Phase-26</li>
-          <li><strong>Storage:</strong> <code>.forge/auto-skills/*.md</code></li>
+          <li><strong>Storage:</strong> <code>.forge/skills-auto/*.md</code></li>
         </ul>
 
         <!-- Gate synthesis -->
@@ -8198,6 +8227,10 @@ GET /api/cost/report?scope=month&amp;groupBy=model
 </code></pre>
 
         <p>Returns the actual provider-billable amounts pulled from <code>.forge/cost-history.json</code>. Group by <code>model</code>, <code>role</code>, <code>day</code>, or <code>slice</code>. <code>gh-copilot</code> runs use the generated <code>copilot-pricing.json</code> AI-credit token rates; flat subscription CLIs (<code>claude</code>, <code>codex</code>, <code>grok</code>) remain request-based. For runs that included xAI API calls, the dollar amounts use the provider's exact-cost ticks (1 tick = $1&times;10<sup>-10</sup>) rather than multiplier math, what you see is what xAI billed.</p>
+        <p>For outcome evidence rather than only spend, run <code>pforge cost --scorecard</code>. The bounded top-ten report reads recent run artifacts and shows accepted-slice rate, first-pass rate, retries, gate failures, cost per accepted slice, and median duration. Slice gate results remain authoritative; the scorecard is a rollup, not a substitute for a failed gate.</p>
+
+        <h3 id="azure-router-cost" class="text-base font-semibold text-slate-300 mt-6">Azure router attribution</h3>
+        <p>A model-router request is priced using the served model named in the response, not only the deployment name requested by the caller. The optional <code>pricing.azureRouter.inputFeePerMTokens</code> value is added as a separate input-token fee and is paired with an <code>asOf</code> date. When the fee is <code>null</code>, reports preserve it as unknown instead of claiming a zero fee. Entra scope comes from <code>azure.entraScope</code>, defaulting to the Azure OpenAI resource scope.</p>
 
         <h2 id="quorum-economics">Per-quorum-mode economics</h2>
         <p>Quorum mode is the biggest single cost lever after model tier. Plan Forge ships four modes:</p>
@@ -8979,6 +9012,9 @@ forge_watch_live {
         <div class="callout callout-warning">
           <strong>Rate limits are enforced per channel.</strong> Telegram caps at 30 messages/sec, Slack at 1/sec per channel, Discord at 5/5s per channel. The bridge includes a configurable limiter (commits <code>551b850</code>) that queues overflow and drops low-severity events when saturated, never high-severity ones.
         </div>
+
+        <h2 id="security">Security boundary</h2>
+        <p>Inbound approval callbacks must be authenticated by the channel adapter (for example, HMAC verification for Slack and Teams) before an event can resume a run. Generic webhooks require the same protection at your ingress. Keep severity and event-type filters narrow so sensitive event details leave the machine only for the destinations and approvals you intended.</p>
 
         <h2 id="config">Configuration</h2>
         <p>Credentials live in <code>.forge/secrets.json</code> (gitignored). The bridge config itself is in <code>.forge.json</code> under <code>remoteBridge</code>:</p>
@@ -10069,6 +10105,10 @@ open → noise       (classifier ruled it a false positive)</code></pre>
           <strong>One-liner</strong>: <code>forge_sync_instructions</code> handles the "always true" facts; <code>forge_sync_memories</code> handles the "we learned this last week" facts. The dashboard tab handles "let me look before I commit".
         </div>
 
+        <h2 id="copilot-host-contract">Copilot host contract</h2>
+        <p>Setup writes the same Plan Forge MCP server into <code>.vscode/mcp.json</code>, <code>.claude/mcp.json</code>, and the workspace-root <code>.mcp.json</code>. Existing servers are preserved. The version-1 hook file accepts Copilot's PascalCase event payloads and emits a dual-shape deny so the current and legacy hosts interpret the same verdict.</p>
+        <p>Repository hooks in Copilot CLI prompt mode require a trusted folder. Plan Forge documents this dependency instead of bypassing the host with an implicit <code>--trust-folder</code>. The SDK permission handler and scope enforcement still run. The Copilot SDK v2 adapter is also compatibility-only: the default dependency and routing default stay on the v1 package, while an operator-installed v2 package is normalized lazily behind the same callbacks.</p>
+
         <!-- ─── The data flow ─── -->
         <h2 id="data-flow">The data flow</h2>
 
@@ -10148,7 +10188,7 @@ forge_sync_instructions({ preview: false })
 
         <ol>
           <li><strong>Trajectories</strong> (<code>.forge/trajectories/*.jsonl</code>), per-slice notes the worker left for itself: "I tried X, it failed because Y, so I switched to Z". These are the gold for "don't repeat this mistake" guidance.</li>
-          <li><strong>Auto-skills</strong> (<code>.forge/auto-skills/*.md</code>), reusable patterns extracted by the Inner Loop. If three slices all needed the same shape of repository test, the fourth slice gets it for free as a skill, and Copilot Chat should know it exists too.</li>
+          <li><strong>Auto-skills</strong> (<code>.forge/skills-auto/*.md</code>), reusable patterns extracted by the Inner Loop. If three slices all needed the same shape of repository test, the fourth slice gets it for free as a skill, and Copilot Chat should know it exists too.</li>
           <li><strong>OpenBrain entries</strong> (L3, if configured), long-form lessons captured via <code>forge_memory_capture</code> or auto-stamped by tools like <code>forge_run_plan</code>.</li>
         </ol>
 
@@ -11320,7 +11360,7 @@ pforge cost-report --since=30d --json | jq '.byModel'</code></pre>
       <table class="manual-table">
         <thead><tr><th>Term</th><th>Definition</th></tr></thead>
         <tbody>
-          <tr><td><strong>PreCommit Chain</strong></td><td>Ordered list of validation scripts declared in <code>hooks.preCommit.chain[]</code> that run before every slice commit.</td></tr>
+          <tr><td><strong>PreCommit Chain</strong></td><td>Ordered list of validation scripts in <code>.github/hooks/plan-forge/precommit.json#chain[]</code> that run before every slice commit. The legacy <code>plan-forge.json#hooks.preCommit.chain</code> form is migration-only.</td></tr>
           <tr><td><strong>Diff Classifier</strong></td><td>The <code>forge_diff_classify</code> MCP tool that scans staged git diffs for security and quality issues.</td></tr>
           <tr><td><strong>Plan Lock Hash</strong></td><td>SHA-256 hash stored in <code>lockHash</code> frontmatter; the orchestrator refuses to run if the plan body has drifted.</td></tr>
           <tr><td><strong>Tool Denylist</strong></td><td>The <code>tools.deny</code> frontmatter field that strips listed MCP tools from the worker's session.</td></tr>
@@ -14936,7 +14976,7 @@ client = OpenAI(
 
       <h2 id="tldr-for-security-review">TL;DR for security review</h2>
 
-      <p>Plan Forge is <strong class="text-slate-200">local-first</strong>. The orchestrator runs on the developer's machine or a CI runner inside the customer's network. There is no Plan Forge SaaS service. Source code does not leave the customer's network unless the customer chooses to call a hosted LLM (and even then, all logging stays local). The audit trail is structured, complete, and exportable. Identity supports bearer tokens, Entra ID OIDC (v3.14.0+), Okta OIDC (v3.16.0+), and SCIM 2.0 provisioning (v3.17.0+) with SCIM-group-to-RBAC-role mapping (v3.18.0+) &mdash; see the <a href="#identity">Identity providers</a> section below.</p>
+      <p>Plan Forge is <strong class="text-slate-200">local-first</strong>. The orchestrator runs on the developer's machine or a CI runner inside the customer's network. There is no Plan Forge SaaS service. Source code does not leave the customer's network unless the customer chooses to call a hosted LLM (and even then, all logging stays local). The audit trail is structured, complete, and exportable. Identity supports bearer tokens, Entra ID OIDC (v3.14.0+), Okta OIDC (v3.16.0+), and SCIM 2.0 provisioning (v3.17.0+) with SCIM-group-to-RBAC-role mapping (v3.18.0+) &mdash; see the <a href="#identity-and-authentication">Identity providers</a> section below.</p>
 
       <table class="manual-table">
         <thead><tr><th>Concern</th><th>Status</th></tr></thead>
@@ -15298,17 +15338,15 @@ pforge search --since 2026-04-01 --sources run,liveguard,bug --output audit.json
 
       <h2 id="observability-export">Observability export</h2>
 
-      <p>The Week 2 work in the enterprise hardening track adds first-class OpenTelemetry export. Spec is documented in the enterprise-fleet-readiness research §8.6. Summary:</p>
+      <p>OpenTelemetry export is opt-in and additive to Plan Forge's local trace and audit artifacts. It activates only when an operator sets <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>; the OpenTelemetry SDK packages are not bundled into the default install.</p>
 
       <h3 id="observability-emitted">What gets emitted</h3>
       <ul>
-        <li><strong class="text-slate-200">Spans</strong> for every LLM call (CLIENT, kind chat/embeddings/etc.) with full <code>gen_ai.*</code> attribute set including token counts (input, output, cache_read, cache_write, reasoning), latency, model, provider</li>
-        <li><strong class="text-slate-200">Spans</strong> for every MCP tool call (INTERNAL, kind execute_tool) with tool name and call ID</li>
-        <li><strong class="text-slate-200">Spans</strong> for every slice (INTERNAL, kind invoke_agent) with plan/slice correlation</li>
-        <li><strong class="text-slate-200">Spans</strong> for every plan run (INTERNAL, kind invoke_workflow)</li>
-        <li><strong class="text-slate-200">Spans</strong> for every validation gate (INTERNAL, plan-forge-vendor namespace)</li>
+        <li><strong class="text-slate-200">Spans</strong> for chat calls with operation, provider, request/response model, token counts, cache/reasoning tokens when reported, run/slice correlation, and computed cost</li>
+        <li><strong class="text-slate-200">Spans</strong> for MCP tools, slices, plan runs, and validation gates, connected by active parent context where a run exists</li>
+        <li><strong class="text-slate-200">Stable identity</strong>: <code>gen_ai.agent.id</code> from <code>telemetry.agentId</code> and <code>gen_ai.conversation.id</code> from the run id</li>
         <li><strong class="text-slate-200">Metrics</strong>, <code>gen_ai.client.operation.duration</code> histogram, <code>gen_ai.client.token.usage</code> histogram</li>
-        <li><strong class="text-slate-200">Events</strong> (opt-in), <code>gen_ai.client.inference.operation.details</code> with input/output messages (gated by <code>pforge.telemetry.captureContent</code> flag, default off, PII implications)</li>
+        <li><strong class="text-slate-200">No content</strong>: Plan Forge never attaches prompt or completion text to a span in this phase</li>
       </ul>
 
       <h3 id="observability-vendor-extensions">Vendor-namespaced extensions</h3>
@@ -15317,7 +15355,7 @@ pforge search --since 2026-04-01 --sources run,liveguard,bug --output audit.json
 
       <h3 id="observability-backends">Backends supported</h3>
 
-      <p>Anything that speaks OTLP. Tested compatibility (planned for Week 2):</p>
+      <p>Anything that accepts standard OTLP, subject to the backend's mapping of the experimental <code>gen_ai.*</code> conventions:</p>
       <ul>
         <li>Splunk Observability Cloud</li>
         <li>Datadog</li>
@@ -15329,9 +15367,9 @@ pforge search --since 2026-04-01 --sources run,liveguard,bug --output audit.json
 
       <h3 id="observability-privacy">Privacy controls</h3>
       <ul>
-        <li>Content capture (prompt + completion text) is <strong class="text-slate-200">opt-in by default</strong></li>
-        <li>Three patterns supported: don't capture / capture as span attributes / externalize via hook to a separate store with only references on the span</li>
-        <li>Toggle via <code>pforge.telemetry.captureContent</code> config flag and standard OTel env vars</li>
+        <li>Prompt and completion text are not attached to spans and there is no <code>telemetry.captureContent</code> setting.</li>
+        <li>The stable agent id is not content. Operators may choose a project-safe value through <code>telemetry.agentId</code>.</li>
+        <li>Foundry external-agent registration and trace evaluation remain opt-in; repository-derived query/response egress requires an explicit <code>--include-content</code> flag and redaction.</li>
       </ul>
 
       <h2 id="common-security-review-questions">Common security review questions</h2>
@@ -19118,6 +19156,8 @@ pforge ext add/remove/...       Extension management</code></pre>
               <tr><td><a href="#modelRouting"><code>modelRouting</code></a></td><td>Default model selection</td><td>Orchestrator slice dispatch, dashboard Cost tab</td></tr>
               <tr><td><a href="#forgeMaster"><code>forgeMaster</code></a></td><td>Forge-Master reasoning loop</td><td><code>forge_master_ask</code>, dashboard Forge-Master tab</td></tr>
               <tr><td><a href="#execution"><code>maxParallelism</code>, <code>maxRetries</code>, <code>maxRunHistory</code></a></td><td>Execution limits</td><td>Orchestrator DAG scheduling and retention</td></tr>
+              <tr><td><a href="#execution"><code>scope.enforce</code>, <code>scope.allowExtra</code></a></td><td>Changed-path policy</td><td>Slice completion, run summaries, scope-violation events</td></tr>
+              <tr><td><a href="#platform-policy"><code>permissions</code>, <code>azure</code>, <code>pricing</code>, <code>telemetry</code>, <code>foundry</code></a></td><td>Worker policy, provider attribution, and optional external services</td><td>SDK permissions, router cost, OTel identity, evaluation/registration commands</td></tr>
               <tr><td><a href="#quorum"><code>quorum</code></a></td><td>Multi-model consensus</td><td><code>--quorum=...</code> flag, <code>forge_estimate_quorum</code></td></tr>
               <tr><td><a href="#extensions"><code>extensions</code></a></td><td>Installed extensions</td><td><code>pforge ext</code>, Extensions tab</td></tr>
               <tr><td><a href="#hooks"><code>hooks</code></a></td><td>LiveGuard lifecycle hooks</td><td>PreDeploy, PostSlice, PostSliceCleanCode, PreAgentHandoff, PostRun</td></tr>
@@ -19262,9 +19302,34 @@ pforge ext add/remove/...       Extension management</code></pre>
 <tr><td><code>gateRunner</code></td><td><code>"host"</code> | <code>"devcontainer"</code></td><td><code>"host"</code></td><td><code>"devcontainer"</code></td><td>Where validation gates run. <code>"devcontainer"</code> runs each gate inside the project's Dev Container (<code>devcontainer exec</code>), so gates use the toolchain declared in <code>.devcontainer/devcontainer.json</code> rather than whatever the host has. The container starts once per run, and the gate tool preflight checks inside it. Workers still run on the host. Needs the Dev Containers CLI (<code>npm install -g @devcontainers/cli</code>) and Docker; <code>PFORGE_DEVCONTAINER_CLI</code> points at a specific CLI.</td></tr>
 <tr><td><code>gateAllowedPrefixes</code></td><td>string[]</td><td><code>[]</code></td><td><code>["az bicep", "terraform validate"]</code></td><td>Extra commands a validation gate may start with, beyond the built-in list (<code>npm</code>, <code>node</code>, <code>pytest</code>, <code>Invoke-Pester</code> and the like). An entry is a command (<code>helm</code>) or a command and subcommand (<code>terraform validate</code>, <code>az bicep</code>), so a project can allow the read-only part of a tool and not the rest. Matching is case-insensitive and reads the start of the gate line; up to 100 entries of one to three plain words, and an entry with shell syntax is ignored. The gate lint, <code>pforge run-plan</code> and the regression guard all read it, and their messages say what to add. It is not a sandbox: the built-in list already admits <code>bash</code>, <code>node</code>, <code>npx</code> and <code>rm</code>, each of which can run anything. The regression guard also refuses a short list of destructive patterns (<code>rm -rf /</code>, <code>mkfs</code>, <code>dd</code> to a device) whatever is listed; a run's own gates are not checked against it.</td></tr>
               <tr><td><code>impactGate</code></td><td><code>"block"</code> | <code>"warn"</code> | <code>"off"</code> | object</td><td><code>"block"</code></td><td><code>{ "mode": "warn", "command": "bundle exec rspec {files}" }</code></td><td>After a slice's own gate passes, run the tests related to the files the slice changed: tests it changed, tests named after changed files (<code>foo.test.*</code>, <code>test_foo.py</code>, <code>foo_test.go</code>, <code>FooTests.cs</code>), and the Lattice blast radius. Runners are detected for vitest, jest, pytest, <code>go test</code> and <code>dotnet test</code>; <code>command</code> (with <code>{files}</code>) covers anything else, and <code>maxTests</code> (default 40) caps the run. Use <code>"warn"</code> if your suite has known failures.</td></tr>
+              <tr><td><code>scope.enforce</code></td><td><code>"off"</code> | <code>"warn"</code> | <code>"strict"</code></td><td><code>"warn"</code></td><td><code>"strict"</code></td><td><code>"off"</code> preserves the legacy check that fails only when the entire diff is outside scope. <code>"warn"</code> keeps that pass/fail behavior and records mixed out-of-scope paths in the slice result and a <code>scope-violation</code> event. <code>"strict"</code> fails any changed path outside <code>[scope:]</code> plus <code>scope.allowExtra</code>. Forbidden paths fail in every mode; no mode auto-reverts files.</td></tr>
+              <tr><td><code>scope.allowExtra</code></td><td>string[]</td><td><code>["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"]</code></td><td><code>["**/*.lock"]</code></td><td>Repo-relative globs treated as accepted companion changes beside each slice's declared scope. These entries do not replace feature scope and apply only to <code>warn</code>/<code>strict</code> classification.</td></tr>
+              <tr><td><code>permissions.unknownKinds</code></td><td><code>"reject"</code> | <code>"approve"</code></td><td><code>"reject"</code></td><td><code>"reject"</code></td><td>Policy for SDK permission kinds Plan Forge does not recognize. The default is fail-closed. Changing it to <code>approve</code> is an explicit compatibility opt-in.</td></tr>
 <tr><td><code>resumeOnRetry</code></td><td>boolean</td><td><code>true</code></td><td><code>false</code></td><td>A slice retry resumes the worker's previous session (Copilot CLI <code>--session-id</code>, SDK <code>resumeSession</code>) instead of starting cold, so the worker keeps the files it already read and the changes it already made. A failed resume starts a fresh session. Env override: <code>PFORGE_RESUME_ON_RETRY=0|1</code>.</td></tr>
 <tr><td><code>routing.autoTier</code></td><td><code>"complexity"</code> | <code>"efficiency"</code> | <code>"balance"</code> | <code>"intelligence"</code> | <code>"off"</code></td><td><code>"complexity"</code></td><td><code>"intelligence"</code></td><td>For slices on model <code>auto</code>: run them on the Copilot SDK and let it pick the model for a tier. <code>"complexity"</code> maps the slice complexity score to efficiency (1&ndash;3), balance (4&ndash;6) or intelligence (7&ndash;10). See <a href="advanced-execution.html#cost-optimization">Advanced Execution</a>.</td></tr>
 <tr><td><code>toolProfiles</code></td><td>string | string[]</td><td><code>["core"]</code></td><td><code>["core", "bugs"]</code></td><td>Which MCP tool profiles the server lists at start: <code>core</code> (always on), <code>bugs</code>, <code>liveguard</code>, <code>tempering</code>, <code>crucible</code>, <code>memory</code>, <code>code-intel</code>, <code>team</code>, or <code>full</code> for every tool. VS Code sends at most 128 tools per request across all MCP servers, so Plan Forge lists only <code>core</code> by default and agents load more with <code>forge_tool_profile</code>. Env override: <code>PFORGE_TOOL_PROFILE=bugs,liveguard</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="platform-policy">Platform policy and optional integrations</h2>
+        <p>These settings preserve local operation as the default. Azure and Foundry values are read only when the corresponding provider or command is explicitly selected.</p>
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Example</th><th>Change impact</th></tr></thead>
+            <tbody>
+              <tr><td><code>azure.entraScope</code></td><td>string</td><td><code>"https://cognitiveservices.azure.com/.default"</code></td><td><code>"https://ai.azure.com/.default"</code></td><td>Microsoft Entra scope used for Azure/Foundry inference authentication. Resource/OpenAI and Foundry project endpoints can require different scopes.</td></tr>
+              <tr><td><code>pricing.azureRouter.inputFeePerMTokens</code></td><td>number | null</td><td><code>null</code></td><td><code>0.50</code></td><td>Verified router input-token fee per million tokens. <code>null</code> keeps fee attribution unknown rather than pretending the fee is zero.</td></tr>
+              <tr><td><code>pricing.azureRouter.asOf</code></td><td>date</td><td><code>"2026-12-07"</code></td><td><code>"2026-12-07"</code></td><td>Date on which the configured router fee was verified. Required evidence for a non-null fee.</td></tr>
+              <tr><td><code>telemetry.agentId</code></td><td>string</td><td><code>"plan-forge/&lt;projectName&gt;"</code></td><td><code>"plan-forge/payments"</code></td><td>Stable <code>gen_ai.agent.id</code> and the external-agent registration key. It is not prompt or response content.</td></tr>
+              <tr><td><code>foundry.enabled</code></td><td>boolean</td><td><code>false</code></td><td><code>true</code></td><td>Explicit opt-in for every Foundry command. A false value blocks requests before configuration or network access.</td></tr>
+              <tr><td><code>foundry.projectEndpoint</code></td><td>URI</td><td><em>(unset)</em></td><td><code>https://RESOURCE.services.ai.azure.com/api/projects/PROJECT</code></td><td>Required project endpoint for registration and evaluation. Embedded credentials, query strings and non-loopback HTTP are rejected.</td></tr>
+              <tr><td><code>foundry.agentName</code></td><td>string</td><td><em>(project name)</em></td><td><code>plan-forge-payments</code></td><td>External-agent registration name. Letters, numbers, and hyphens only; 1&ndash;63 characters.</td></tr>
+              <tr><td><code>foundry.evaluationModel</code></td><td>string</td><td><em>(env fallback)</em></td><td><code>"evaluation-deployment"</code></td><td>Azure OpenAI deployment used by the Foundry coherence evaluator.</td></tr>
+              <tr><td><code>foundry.requestTimeoutMs</code></td><td>number</td><td><code>30000</code></td><td><code>60000</code></td><td>Per-request timeout for registration and evaluation calls.</td></tr>
+              <tr><td><code>foundry.pollIntervalMs</code></td><td>number</td><td><code>5000</code></td><td><code>10000</code></td><td>Delay between evaluation status polls.</td></tr>
+              <tr><td><code>foundry.pollTimeoutMs</code></td><td>number</td><td><code>600000</code></td><td><code>900000</code></td><td>Maximum total evaluation polling duration.</td></tr>
             </tbody>
           </table>
         </div>
@@ -19361,15 +19426,14 @@ pforge ext add/remove/...       Extension management</code></pre>
           </table>
         </div>
 
-        <h3 id="hooks-preCommit"><code>hooks.preCommit.chain[]</code></h3>
-        <p>Ordered commit-time validation chain executed by <code>.github/hooks/PreCommit.mjs</code> during <code>pforge run-plan</code>. The built-in entries are <code>master-branch-reject</code> first and <code>diff-classify</code> second; the first non-zero exit stops the commit.</p>
+        <h3 id="hooks-preCommit"><code>hooks.preCommit</code> and the dedicated chain file</h3>
+        <p>Ordered commit-time validation lives in <code>.github/hooks/plan-forge/precommit.json#chain[]</code>. The legacy chain in this subsection remains readable during migration, but <code>pforge update</code> extracts it to the dedicated file. In <code>.forge.json</code>, <code>hooks.preCommit.rejectMasterDuringRun</code> controls only the built-in default-branch rejection.</p>
         <div class="overflow-x-auto mb-6">
           <table class="manual-table">
             <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Example</th><th>Change impact</th></tr></thead>
             <tbody>
-              <tr><td><code>hooks.preCommit.chain</code></td><td>array</td><td><code>[{ name: "master-branch-reject", ... }, { name: "diff-classify", ... }]</code></td><td><code>[{ "name": "custom-check", "command": "node scripts/check.js" }]</code></td><td>Defines the ordered PreCommit chain. Entries run sequentially; first non-zero exit aborts the commit.</td></tr>
-              <tr><td><code>hooks.preCommit.chain[].name</code></td><td>string</td><td><code>"master-branch-reject"</code> / <code>"diff-classify"</code></td><td><code>"license-scan"</code></td><td>Stable display name for logs and diagnostics. The first built-in entry is <code>master-branch-reject</code>; the second is <code>diff-classify</code>.</td></tr>
-              <tr><td><code>hooks.preCommit.chain[].command</code></td><td>string</td><td><code>node .github/hooks/PreCommit.mjs &lt;name&gt;</code></td><td><code>node scripts/license-scan.mjs</code></td><td>Command executed for that chain entry. Use a deterministic command that exits non-zero on block.</td></tr>
+              <tr><td><code>hooks.preCommit.rejectMasterDuringRun</code></td><td>boolean</td><td><code>true</code></td><td><code>false</code></td><td>When false, the default-branch rejection becomes advisory. Other chain entries keep their own blocking policy.</td></tr>
+              <tr><td><code>.github/hooks/plan-forge/precommit.json#chain</code></td><td>array</td><td><code>master-reject</code>, <code>diff-classify</code>, <code>error-catalog</code></td><td><code>{ "name": "custom-check", "command": "node scripts/check.js" }</code></td><td>Ordered command/builtin entries. The first blocking result aborts the commit.</td></tr>
             </tbody>
           </table>
         </div>
@@ -19595,7 +19659,8 @@ pforge ext add/remove/...       Extension management</code></pre>
               <tr><td><code>OPENAI_API_KEY</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td>You want GPT models or DALL-E image generation (<code>forge_generate_image</code>).</td><td>Secret. Prefer <code>.forge/secrets.json</code>.</td></tr>
               <tr><td><code>ANTHROPIC_API_KEY</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td>You want Claude models directly (not via GitHub Copilot).</td><td>Secret. Prefer <code>.forge/secrets.json</code>.</td></tr>
               <tr><td><code>OPENCLAW_API_KEY</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td><code>openclaw.endpoint</code> is set in <code>.forge.json</code> and PreAgentHandoff should authenticate.</td><td>Secret. Prefer <code>.forge/secrets.json</code>.</td></tr>
-              <tr><td><code>GITHUB_TOKEN</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td><code>forge_meta_bug_file</code>, <code>forge_classifier_issue</code>, or <code>forge_github_metrics</code> needs to call the GitHub API. <code>gh auth status</code> is the easier path when the GitHub CLI is installed.</td><td>Secret. Use a fine-scoped token; <code>repo</code> + <code>issues</code> is enough.</td></tr>
+              <tr><td><code>GITHUB_TOKEN</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td><code>forge_meta_bug_file</code>, <code>forge_classifier_issue</code>, the bug registry's GitHub sync (<code>bugRegistry.integration: "github"</code>), or <code>forge_github_metrics</code> needs to call the GitHub API. <code>gh auth status</code> is the easier path when the GitHub CLI is installed. <code>pforge self-update</code> and <code>pforge update --from-github</code> also send it, which raises GitHub's anonymous limit of 60 API requests an hour (shared by everyone behind the same address) to 5,000. An MCP server reads its environment once, when it starts, so a variable exported in a terminal afterwards does not reach a server that is already running: set it before VS Code starts the server and restart the server, or put the token in <code>.forge/secrets.json</code> as <code>github.token</code>.</td><td>Secret. Use a fine-scoped token; <code>repo</code> + <code>issues</code> is enough. For the update check and download alone, no scope is needed. A value with a space, a control character or a non-ASCII character cannot be a token and is ignored; a rate-limit message then names the variable and says it was not sent.</td></tr>
+              <tr><td><code>GH_TOKEN</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td>The variable the GitHub CLI reads. The update check and download (<code>pforge self-update</code>, <code>pforge update --from-github</code>) use it when <code>GITHUB_TOKEN</code> is unset or blank, and so do <code>forge_meta_bug_file</code>, <code>forge_classifier_issue</code> and the bug registry's GitHub sync (<code>bugRegistry.integration: "github"</code>); the first two answer <code>NO_TOKEN</code> with a <code>message</code> that names each source they tried and why it had no token. A token GitHub rejects is not sent again, so a stale one does not stop an update.</td><td>Secret. Never printed or written to <code>.forge/update-check.json</code>.</td></tr>
               <tr><td><code>OPENBRAIN_KEY</code> &#128274;</td><td>string</td><td><em>(none)</em></td><td>per-user</td><td>OpenBrain replay needs authenticated access (rare; OpenBrain is local-first).</td><td>Secret. Prefer <code>.forge/secrets.json</code>.</td></tr>
             </tbody>
           </table>
@@ -19984,6 +20049,7 @@ $env:PFORGE_GATE_TIMEOUT_MS = "600000"   # 10 minutes
 
         <!-- ============================================================ -->
         <h2 id="liveguard">LiveGuard events</h2>
+        <span id="errors-and-warnings" aria-hidden="true"></span>
         <p><code>source: "liveguard"</code>. The production-ops feedback family, emitted by <code>forge_drift_report</code>, <code>forge_incident_capture</code>, <code>forge_alert_triage</code>, <code>forge_secret_scan</code>, <code>forge_fix_proposal</code>, and the watcher tools. Most carry <code>security_risk: "low"</code> or higher; filter on <code>security_risk &gt;= medium</code> to drive paging.</p>
 
         <div class="overflow-x-auto mb-6">
@@ -20365,7 +20431,7 @@ ws.on("message", (raw) =&gt; {
         <table class="manual-table">
           <thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>GET</td><td><code>/api/notifications/config</code></td><td>Notification channel config</td><td>Slack, Teams, PagerDuty, Email per <a href="forge-json-reference.html#notifications">.forge.json</a>.</td></tr>
+            <tr><td>GET</td><td><code>/api/notifications/config</code></td><td>Notification channel config</td><td>Slack, Teams, PagerDuty, Email per <a href="remote-bridge.html#config">the Remote Bridge config</a>.</td></tr>
             <tr><td>POST</td><td><code>/api/notifications/config</code></td><td>Update channels</td><td>Body: partial config; deep-merged.</td></tr>
             <tr><td>GET</td><td><code>/api/audit/config</code></td><td>Audit drain loop config</td><td>Returns drain interval, ring sizes, destinations.</td></tr>
             <tr><td>PUT</td><td><code>/api/audit/config</code></td><td>Update audit config</td><td>Full replacement of audit subtree.</td></tr>
@@ -20377,8 +20443,8 @@ ws.on("message", (raw) =&gt; {
             <tr><td>GET</td><td><code>/api/secrets</code></td><td>Read <code>.forge/secrets.json</code> keys</td><td>Values masked; only key presence returned.</td></tr>
             <tr><td>POST</td><td><code>/api/secrets</code></td><td>Update local secrets store</td><td>Body: <code>{ key, value }</code>. Writes the gitignored file.</td></tr>
             <tr><td>GET</td><td><code>/api/extensions</code></td><td>Installed extensions</td><td>From <code>.forge/extensions/</code>.</td></tr>
-            <tr><td>GET</td><td><code>/api/update-status</code></td><td>Update-check status</td><td>Latest release, currency, channel.</td></tr>
-            <tr><td>POST</td><td><code>/api/self-update</code></td><td>Trigger self-update install</td><td>Runs <code>pforge self-update</code>; restart required afterward.</td></tr>
+            <tr><td>GET</td><td><code>/api/update-status</code></td><td>Update-check status</td><td>Latest release, currency, channel. When no check could be made (rate-limited, offline, turned off) it answers <code>checkFailed: true</code> with a <code>failure</code> (<code>{ kind, message }</code>), which is not the same as current. When a forced check could not ask GitHub and a fresh cache entry answered, the answer carries the same <code>failure</code> beside <code>fromCache: true</code>.</td></tr>
+            <tr><td>POST</td><td><code>/api/self-update</code></td><td>Trigger self-update install</td><td>Runs <code>pforge self-update</code>; restart required afterward. When GitHub could not be asked it says which check it is going by; a check that cannot be made ends the stream with a <code>failed</code> frame that says why.</td></tr>
             <tr><td>POST</td><td><code>/api/server/restart</code></td><td>Soft-restart the MCP server</td><td>HMR-friendly: re-loads code without dropping the WebSocket clients (best-effort).</td></tr>
           </tbody>
         </table>
@@ -21220,7 +21286,7 @@ switch ($LASTEXITCODE) {
 
 <!-- Footer -->
 <footer style="max-width:56rem;margin:3rem auto;padding:1.5rem;font-size:0.75rem;color:#475569;border-top:1px solid #1e293b;font-family:'JetBrains Mono',monospace;">
-  <p>Plan Forge Manual &mdash; offline edition &mdash; generated 2026-10-28 22:15:10 UTC &mdash; hash <code>10f92fce038bf0bb</code></p>
+  <p>Plan Forge Manual &mdash; offline edition &mdash; generated 2026-12-09 01:55:58 UTC &mdash; hash <code>adff4ebf86651fe0</code></p>
   <p>Regenerate with: <code>node docs/manual/export.mjs</code> &mdash; <a href="https://planforge.software/" style="color:#f59e0b;" rel="noopener">Main site</a> &mdash; <a href="index.html" style="color:#f59e0b;">Online version</a> &mdash; <a href="https://github.com/srnichols/plan-forge" style="color:#f59e0b;" rel="noopener">GitHub</a></p>
 </footer>
 

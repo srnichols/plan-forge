@@ -1,0 +1,19 @@
+{
+  "name": "Edit PascalCase raw patch",
+  "payload": {
+    "hook_event_name": "PreToolUse",
+    "session_id": "fixture-session",
+    "timestamp": "2026-11-21T00:00:00.000Z",
+    "cwd": "{{CWD}}",
+    "tool_use_id": "fixture-call",
+    "tool_name": "Edit",
+    "tool_input": "*** Begin Patch\n*** Update File: secret.txt\n@@\n-old\n+new\n*** End Patch"
+  },
+  "expected": {
+    "toolName": "Edit",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

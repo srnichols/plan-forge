@@ -15,6 +15,79 @@ export const CLI_SCHEMA = {
     smith: { description: "Diagnose environment + setup health", args: [], flags: {}, examples: ["pforge smith"] },
     check: { description: "Validate setup files", args: [], flags: {}, examples: ["pforge check"] },
     status: { description: "Show phase status from roadmap", args: [], flags: {}, examples: ["pforge status"] },
+    eval: {
+      description: "Export offline evaluation artifacts from Plan Forge run results",
+      subcommands: {
+        export: {
+          description: "Export one Foundry-compatible JSONL row per slice without network access",
+          args: [],
+          flags: {
+            "--format": {
+              type: "string",
+              enum: ["foundry-jsonl"],
+              default: "foundry-jsonl",
+              description: "Output format",
+            },
+            "--run": { type: "string", default: "latest", description: "Run directory id, or latest" },
+            "--out": { type: "path", description: "Write JSONL to this workspace-relative file; otherwise print to stdout" },
+            "--include-content": {
+              type: "boolean",
+              default: false,
+              description: "Include redacted, truncated plan query and last-attempt worker stdout response",
+            },
+          },
+          examples: [
+            "pforge eval export --format foundry-jsonl --run latest",
+            "pforge eval export --run latest --out .forge/evals/latest.jsonl --include-content",
+          ],
+        },
+      },
+      examples: ["pforge eval export --run latest"],
+    },
+    foundry: {
+      description: "Optional Microsoft Foundry observability registration and advisory evaluation commands",
+      subcommands: {
+        register: {
+          description: "Preview or apply an external-agent registration; defaults to dry-run",
+          args: [],
+          flags: {
+            "--dry-run": { type: "boolean", default: true, description: "Print the redacted request without sending it" },
+            "--apply": { type: "boolean", default: false, description: "Send the registration request" },
+          },
+          examples: [
+            "pforge foundry register",
+            "pforge foundry register --apply",
+          ],
+        },
+        eval: {
+          description: "Run an advisory evaluation over exported slice query/response rows",
+          args: [],
+          flags: {
+            "--run": { type: "string", default: "latest", description: "Plan Forge run directory id, or latest" },
+            "--include-content": {
+              type: "boolean",
+              default: false,
+              description: "Explicitly permit redacted query/response egress for quality evaluation",
+            },
+            "--fail-on-fail": { type: "boolean", default: false, description: "Return non-zero when a completed evaluation has failed rows" },
+          },
+          examples: [
+            "pforge foundry eval --run latest --include-content",
+            "pforge foundry eval --run latest --include-content --fail-on-fail",
+          ],
+        },
+      },
+      examples: ["pforge foundry register --dry-run"],
+    },
+    cost: {
+      description: "Print actual model cost and the bounded outcome scorecard from recent run artifacts",
+      args: [],
+      flags: {
+        "--scorecard": { type: "boolean", description: "Print only the outcome scorecard" },
+        "--runs": { type: "number", description: "Recent run directories to include (default: 20, max: 100)" },
+      },
+      examples: ["pforge cost", "pforge cost --scorecard", "pforge cost --scorecard --runs 50"],
+    },
     sweep: { description: "Scan for TODO/FIXME markers", args: [], flags: {}, examples: ["pforge sweep"] },
     "new-phase": {
       description: "Create a new phase plan + roadmap entry",
@@ -370,12 +443,56 @@ export const CLI_SCHEMA = {
 export const CONFIG_SCHEMA = {
   $schema: "http://json-schema.org/draft-07/schema#",
   title: ".forge.json",
+  description:
+    "Plan Forge configuration. The optional local OpenAI-compatible provider uses " +
+    "PFORGE_LOCAL_BASE_URL (default http://127.0.0.1:11434/v1), optional " +
+    "PFORGE_LOCAL_API_KEY, and PFORGE_LOCAL_TIMEOUT_MS (default 300000 ms). " +
+    "These provider values are environment variables, not persisted .forge.json keys.",
   type: "object",
   properties: {
     pipelineVersion: { type: "string", description: "Pipeline version", default: "2.0" },
     templateVersion: { type: "string", description: "Plan Forge template version" },
     projectName: { type: "string", description: "Project name (used for OpenBrain memory scoping)" },
-    preset: { type: "string", enum: ["dotnet", "typescript", "python", "java", "go", "swift", "azure-iac", "custom"] },
+    preset: { type: "string", enum: ["dotnet", "typescript", "python", "java", "go", "swift", "rust", "php", "azure-iac", "custom"] },
+    azure: {
+      type: "object",
+      description: "Azure OpenAI and Microsoft Foundry authentication configuration",
+      properties: {
+        entraScope: {
+          type: "string",
+          default: "https://cognitiveservices.azure.com/.default",
+          description:
+            "Microsoft Entra token scope for Azure inference. The default is for Azure OpenAI resource endpoints; " +
+            "use https://ai.azure.com/.default for Foundry resource or project endpoints when required.",
+        },
+      },
+    },
+    pricing: {
+      type: "object",
+      description: "Operator-owned provider pricing overrides",
+      properties: {
+        azureRouter: {
+          type: "object",
+          description:
+            "Azure model-router input-token fee. The dated null default means the official public fee " +
+            "was unavailable during verification, so estimated cost reports mark the fee unknown.",
+          properties: {
+            inputFeePerMTokens: {
+              type: ["number", "null"],
+              minimum: 0,
+              default: null,
+              description: "Router fee in USD per one million input tokens; null preserves unknown attribution.",
+            },
+            asOf: {
+              type: "string",
+              format: "date",
+              default: "2026-12-07",
+              description: "Date on which the configured router fee was verified.",
+            },
+          },
+        },
+      },
+    },
     agents: { type: "array", items: { type: "string", enum: ["claude", "cursor", "codex"] }, description: "Configured agent adapters" },
     modelRouting: {
       type: "object",
@@ -409,6 +526,93 @@ export const CONFIG_SCHEMA = {
         mode: { type: "string", enum: ["block", "warn", "off"], default: "block", description: "block: a failing related test fails the slice; warn: record it only; off: skip." },
         command: { type: "string", description: "Test command with a {files} placeholder, for stacks Plan Forge cannot detect (e.g. \"bundle exec rspec {files}\"). Detected: vitest, jest, pytest, go test, dotnet test." },
         maxTests: { type: "number", default: 40, minimum: 1, description: "Most related test files run per slice." },
+      },
+    },
+    permissions: {
+      type: "object",
+      description: "Worker permission decisions for request kinds the SDK does not pre-classify.",
+      properties: {
+        unknownKinds: {
+          type: "string",
+          enum: ["reject", "approve"],
+          default: "reject",
+          description: "Default decision for unrecognised SDK permission request kinds. 'reject' is fail-closed; 'approve' is an explicit compatibility opt-in.",
+        },
+      },
+    },
+    scope: {
+      type: "object",
+      description: "Slice scope enforcement. Forbidden-path hits fail in every mode.",
+      properties: {
+        enforce: {
+          type: "string",
+          enum: ["off", "warn", "strict"],
+          default: "warn",
+          description: "off: preserve the legacy all-outside-scope check; warn: preserve pass/fail and record mixed violations; strict: fail every path outside scope plus allowExtra.",
+        },
+        allowExtra: {
+          type: "array",
+          items: { type: "string" },
+          default: ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"],
+          description: "Repo-relative globs accepted in addition to each slice's [scope:] list. They are not a replacement for declared feature scope.",
+        },
+      },
+    },
+    telemetry: {
+      type: "object",
+      description: "OpenTelemetry correlation identity. Prompt and completion capture is intentionally unsupported.",
+      properties: {
+        agentId: {
+          type: "string",
+          description: "Stable gen_ai.agent.id for external trace registration. Defaults at runtime to plan-forge/<projectName>.",
+          default: "plan-forge/<projectName>",
+        },
+      },
+    },
+    foundry: {
+      type: "object",
+      description: "Optional Microsoft Foundry external-agent registration and evaluation. Disabled and offline by default.",
+      properties: {
+        enabled: {
+          type: "boolean",
+          default: false,
+          description: "Explicit opt-in for Foundry commands; false prevents every adapter request.",
+        },
+        projectEndpoint: {
+          type: "string",
+          format: "uri",
+          description: "Foundry project endpoint, for example https://RESOURCE.services.ai.azure.com/api/projects/PROJECT.",
+        },
+        agentName: {
+          type: "string",
+          description: "External-agent registration name; defaults from projectName when omitted.",
+        },
+        agentDescription: {
+          type: "string",
+          description: "Human-readable external-agent registration description.",
+        },
+        evaluationModel: {
+          type: "string",
+          description: "Azure OpenAI deployment used by the coherence evaluator. Environment fallbacks: FOUNDRY_EVALUATION_MODEL, AZURE_AI_MODEL_DEPLOYMENT_NAME.",
+        },
+        requestTimeoutMs: {
+          type: "number",
+          minimum: 1,
+          default: 30000,
+          description: "Per-request Foundry HTTP timeout.",
+        },
+        pollIntervalMs: {
+          type: "number",
+          minimum: 1,
+          default: 5000,
+          description: "Evaluation status polling interval.",
+        },
+        pollTimeoutMs: {
+          type: "number",
+          minimum: 1,
+          default: 600000,
+          description: "Maximum evaluation polling duration.",
+        },
       },
     },
     quorum: {

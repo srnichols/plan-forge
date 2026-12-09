@@ -23,7 +23,7 @@
 **[Website](https://planforge.software/)** · **[Shop Tour](https://planforge.software/shop-tour.html)** · **[Manual](https://planforge.software/manual/)** · **[Documentation](https://planforge.software/docs.html)** · **[FAQ](https://planforge.software/faq.html)** · **[Extensions](https://planforge.software/extensions.html)** · **[Spec Kit Interop](https://planforge.software/speckit-interop.html)**
 
 ```
-107 MCP Tools (primary pforge-mcp) + companion pforge-master tools · 48+ CLI Commands · 103+ REST Endpoints · ~21 Agents · 4 Reviewer Skills · 9 Presets · 7 Adapters · 7947 Tests · v3.20.0-dev
+107 MCP Tools (primary pforge-mcp) + companion pforge-master tools · 48+ CLI Commands · 103+ REST Endpoints · ~21 Agents · 4 Reviewer Skills · 9 Presets · 7 Adapters · 10,500+ Tests · v3.35.9
 ```
 
 ---
@@ -57,7 +57,7 @@ And the **control room** that ties them together: the [live dashboard](docs/manu
 
 ## Verified Results
 
-**Verified**: 38+ phases self-built, 7947 self-tests, 107 MCP tools on primary pforge-mcp (plus companion pforge-master tools), zero manual rollbacks. See [docs/capabilities.md](docs/capabilities.md).
+**Verified**: 55+ phases self-built, 10,500+ self-tests, 107 MCP tools on primary pforge-mcp (plus companion pforge-master tools), zero manual rollbacks. See [docs/capabilities.md](docs/capabilities.md).
 
 ### A/B Test Results (April 2026)
 
@@ -194,6 +194,9 @@ Key tools: `forge_run_plan` · `forge_liveguard_run` · `forge_analyze` · `forg
 | **OpenBrain memory** (L3) | **Recommended** — see [Quick Start § 3](#3-recommended-enable-persistent-memory) | The L3 memory layer. 28 tools auto-capture findings with **Hallmark provenance** stamps via **capability-negotiated OpenBrain writes**. **Anvil** deduplicates Δ-identical writes. 4 prompts search before acting. Without it, Reflexion, Auto-skills, and Federation are inert. |
 | **Extensions** | `pforge ext add <name>` | HIPAA, SaaS multi-tenancy, etc. |
 | **CI validation** | `srnichols/plan-forge-validate@v1` | GitHub Action for plan quality gates. |
+| **Enforced platform guardrails** | Built in | Copilot-compatible hooks, root `.mcp.json`, SDK permission decisions, `scope.enforce`, and an optional PR-time backstop keep file, tool, and network boundaries observable. |
+| **Local and Azure-routed models** | `local/<model>` or configured Azure deployment | Use an existing OpenAI-compatible local server for review/analysis, or attribute an Azure model-router response to the served model without changing slice defaults. |
+| **Evaluation and Foundry observability** | `pforge eval export`, then opt-in `pforge foundry ...` | Export offline slice-outcome JSONL; optionally register an external agent or run an advisory evaluation only after `foundry.enabled: true` and explicit content egress. |
 | **Notifications** | Configure in `.forge.json` | Slack, Discord, Telegram, webhooks via bridge. |
 | **Spec Kit bridge** | Auto-detected | Import specs + constitution from Spec Kit projects. |
 

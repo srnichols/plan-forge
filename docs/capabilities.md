@@ -27,7 +27,7 @@
 | `forge_bug_validate_fix` | validate-fix | medium | Re-run the scanner(s) that discovered a bug to verify the fix. On pass: marks bug as 'fixed', dispatches commentValidatedFix to bug-adapter, broadcasts tempering-bug-validated-fixed event. On fail: appends attempt to bug.validationAttempts[], status unchanged. |
 | `forge_capabilities` | discover | low | Machine-readable API surface — returns all MCP tools with semantic metadata (intent, prerequisites, errors, cost), CLI commands, workflow graphs, config schema, dashboard info, and installed extensions. Agents call this once on session start for full discoverability. |
 | `forge_classifier_issue` | file-issue | low | File a GitHub issue proposing a classifier rule update when a tempering finding routes to the 'classifier' lane (infra noise). Deduplicates by finding class + reason hash — repeated occurrences comment on the existing issue instead of creating a duplicate. USE FOR: closing the audit loop when routeFinding returns lane='classifier', tracking recurring noise patterns in GitHub. DO NOT USE FOR: product bugs (use forge_bug_register), spec gaps (submit to Crucible), self-repair defects (use forge_meta_bug_file). |
-| `forge_cost_report` | read | low | Cost tracking report — shows total spend, per-model breakdown, and monthly aggregation from .forge/cost-history.json. Includes token counts, run history, Copilot AI-credit token pricing for gh-copilot, and forge_model_stats (success rate per model from model-performance.json). |
+| `forge_cost_report` | read | low | Cost tracking report — shows total spend, per-model breakdown, monthly aggregation, and a bounded outcome scorecard from recent run slice artifacts. The scorecard reports acceptance, first-pass rate, retry rate, gate failures, cost per accepted slice, and median duration. Includes token counts, run history, Copilot AI-credit pricing, and forge_model_stats. |
 | `forge_crucible_abandon` | crucible | low | Abandon a smelt — marks it status=abandoned and releases any phase-number claim it held. Idempotent: re-abandoning a smelt is a no-op. USE FOR: discarding a smelt that was started by mistake or superseded by another idea. |
 | `forge_crucible_ask` | crucible | low | Advance the Crucible interview — supply an answer and get the next question, or mark the smelt ready for preview/finalize when the interview is complete. Call without `answer` to fetch the current question. The running draft is NOT returned by default, because it grows with every answer and a long interview would return it repeatedly; call forge_crucible_preview to read it, or pass includeDraft:true. USE FOR: the interactive Q&A loop that turns a raw idea into a hardened spec. |
 | `forge_crucible_finalize` | crucible | low | Finalize a smelt — atomically claim the next phase number, write docs/plans/Phase-NN.md with a `crucibleId:` frontmatter stamp, and mark the smelt finalized. Refuses to overwrite an existing plan unless `overwrite:true` is passed (Issue #137). Returns the chosen phase name and the plan path. USE FOR: closing the idea→spec workflow when the interview is done. |
@@ -84,7 +84,7 @@
 | `forge_org_rules` | generate | low | Export org custom instructions — consolidate .github/instructions/*.instructions.md files into a single block for GitHub org-level Copilot custom instructions (Layer 1 of the two-layer model). Strips per-file frontmatter since org instructions apply universally. USE FOR: export org rules, generate org-level Copilot instructions, consolidate coding standards, org governance, GitHub org custom instructions. |
 | `forge_patterns_list` | list | low | List recurring patterns detected across plan runs. Returns gate-failure recurrences, model failure rates, slice flap patterns, and cost anomalies. Advisory only — never injected into plan hardener or executor. |
 | `forge_pipelines_list` | pipelines | low | List the four standing capture pipelines and report their last-write timestamps plus Anvil hit rates. The four pipelines are: orchestrator-memory, watcher-drift, crucible, and run-slice. USE FOR: monitoring data-capture pipeline health; checking whether memory and event capture are active; diagnosing gaps in the L2 memory tier. Returns: { pipelines[], anvil }. |
-| `forge_plan_status` | read | low | Get the status of the latest plan execution run. Shows per-slice results, token usage, duration, and overall status from .forge/runs/. |
+| `forge_plan_status` | read | low | Get the status of the latest plan execution run. Shows per-slice results, token usage, duration, overall status, and a bounded routing summary { source, chosen } from .forge/runs/. |
 | `forge_quorum_analyze` | quorum-analyze | low | Assemble a structured 3-section quorum prompt from any LiveGuard data source. No LLM calls — returns the prompt for multi-model dispatch. Supports customQuestion freeform override (max 500 chars) and analysisGoal presets. |
 | `forge_regression_guard` | regression-check | medium | Run regression guard — extract validation gate commands from plan files, execute them against the current codebase, and report passed/failed/blocked results. Guards against regressions when files change. Accepts a list of changed files and an optional plan to scope the check. Falls back to testCommand slice fields when no bash-block gates are present. |
 | `forge_review_add` | review | low | Add an item to the review queue. Used by producers (crucible/tempering/bug classifier) when human judgment is required. |
@@ -134,11 +134,32 @@ Anvil, Hallmark, Lattice, and the Sync families are exposed as both **MCP tools*
 | `pforge sync-instructions` | **v2.99+** — CLI alias for `forge_sync_instructions` MCP tool. | `pforge-mcp/sync-instructions.mjs` |
 | `pforge lattice <subcommand>` | **v2.95+** — CLI mirror of the 5 `forge_lattice_*` MCP tools. | `pforge-mcp/lattice.mjs` |
 
+## Platform Guardrails and Optional Integrations (Phase 63)
+
+Phase 63 keeps the default install unchanged while making the documented
+guardrails observable and enforcing them where the runtime has a policy:
+
+| Area | Current contract |
+|------|------------------|
+| Copilot hooks and MCP config | Setup emits `.github/hooks/plan-forge.json`, `.github/hooks/plan-forge/precommit.json`, `.vscode/mcp.json`, and a root `.mcp.json`. `pforge update` migrates a legacy `hooks.preCommit` block. Hook denies use the dual response shape accepted by Copilot and the legacy Local harness. In prompt mode Copilot hooks run only in a trusted folder; orchestrator permission and scope checks remain independent. |
+| Worker permissions | SDK sessions reject unknown permission kinds by default. Plan frontmatter `tools.deny` removes matching MCP operations, `network.allowed` is recorded on every plan and is enforced when `network.enforce: true`, and every URL/MCP verdict emits a content-free `permission-decision`. |
+| Scope and CI | `.forge.json#scope.enforce` supports `off`, `warn` (default), and `strict`. Forbidden paths fail in every mode; `strict` also fails a mixed diff outside declared scope plus `scope.allowExtra`. The Plan Forge action can enforce the same boundary on pull requests. |
+| Telemetry | With `OTEL_EXPORTER_OTLP_ENDPOINT` set, chat and token metrics are emitted alongside parented `invoke_workflow` → `invoke_agent` → chat/tool/gate spans. `gen_ai.agent.id` comes from `telemetry.agentId`; prompt and completion text are never attached. |
+| Providers and cost | `local/<model>` is an explicit OpenAI-compatible provider for review/analysis roles only. Azure router deployments are priced by the served model plus an operator-configured dated router fee. `pricing.azureRouter.inputFeePerMTokens: null` reports the fee as unknown instead of guessing. |
+| Routing evidence | Every slice result carries a bounded routing record. `forge_cost_report` and `pforge cost --scorecard` report acceptance, first-pass rate, retries, gate failures, cost per accepted slice, and median duration. |
+| Optional Foundry | `pforge eval export` is always offline. `pforge foundry register` and `pforge foundry eval` are disabled unless `foundry.enabled: true`; the adapter is lazy, defaults to dry-run/skip, and reports `Unavailable` rather than passing on an external-service failure. |
+| Copilot SDK compatibility | `@github/copilot-sdk` remains the declared default. A lazy adapter uses `@microsoft/copilot-sdk` when separately installed, otherwise preserving the v1 option and event shapes. A package swap remains a separate owner-approved migration. |
+
+See the [hook and configuration reference](manual/customization.html#lifecycle-hooks),
+[execution routing guide](manual/advanced-execution.html), [evaluation adapter](integrations/foundry-evaluations.md),
+[local provider guide](integrations/local-models.md), [ruleset recipes](integrations/github-rulesets.md),
+and [Copilot SDK v2 migration evidence](research/copilot-sdk-v2-migration.md).
+
 ## Execution Modes
 
 | Mode | Flag | Worker | Description |
 |------|------|--------|-------------|
-| **Full Auto** | *(default)* | `gh copilot` CLI | Agent executes each slice with full project context |
+| **Full Auto** | *(default)* | Copilot SDK for Copilot-servable models (`routing.copilotSdk: prefer`), otherwise a CLI worker (`gh copilot`, `claude`, `codex`, `grok`) | Agent executes each slice with full project context |
 | **Grok Build** | `--worker grok` | `grok` CLI | Execute the whole plan via xAI's Grok Build agent. Dual auth: `grok` browser login (SuperGrok / X Premium+, flat subscription) or `XAI_API_KEY` (metered). Install: `irm https://x.ai/cli/install.ps1 \| iex`. To add Grok to a *quorum* instead of running the whole plan through it, use `--with-grok` (metered API) or `--with-grok-cli` (subscription). |
 | **Assisted** | `--assisted` | Human in VS Code | Orchestrator prompts, human codes, gates validate |
 | **Cloud Agent** | *(via `copilot-setup-steps.yml`)* | Copilot cloud agent | Cloud agent provisions environment, guardrails auto-load, MCP tools available |
@@ -158,8 +179,8 @@ Ten opt-in subsystems that turn deterministic slice execution into a closed rese
 | Subsystem | Level | Default | Config Key | Storage |
 |-----------|-------|---------|------------|---------|
 | **Reflexion retry context** | L7 | always on | *(none)* | in-memory |
-| **Trajectories** | L8 | always on | *(none)* | `.forge/trajectories/<slice>/*.md` |
-| **Auto-skill library** | L2 | always on | *(none, Phase-26 toggles)* | `.forge/auto-skills/*.md` |
+| **Trajectories** | L8 | always on | *(none)* | `.forge/trajectories/<plan>/slice-<n>.md` |
+| **Auto-skill library** | L2 | always on | *(none, Phase-26 toggles)* | `.forge/skills-auto/*.md` |
 | **Adaptive gate synthesis** | L6 | suggest | `runtime.gateSynthesis.mode` | stdout only (never mutates plans) |
 | **Plan postmortems** | L5 | always on | *(retention=10)* | `.forge/plans/<basename>/postmortem-*.json` |
 | **Cross-project federation** | L4-lite | off | `brain.federation.enabled` | read-only, absolute local paths only |
@@ -230,13 +251,17 @@ Per-slice performance data is appended to `.forge/model-performance.json` after 
 - Dashboard **Cost tab** shows a **Model Performance** table: run count, pass rate (color-coded), average duration, cost per run, total tokens
 - `forge_cost_report` MCP tool includes `forge_model_stats` (aggregated per-model stats)
 
-## CLI Commands (57)
+## CLI Commands (60)
 
 ```
 pforge smith                          # Environment diagnostics (+ Bug Registry, Notifications, Timeline/Search sources)
 pforge check                          # Validate setup (MCP server, VERSION, dashboard, secrets)
 pforge status                         # Phase status from roadmap
 pforge sweep                          # Find deferred-work markers
+pforge cost [--scorecard] [--runs N]  # Actual cost plus bounded outcome scorecard
+pforge eval export --run latest       # Offline Foundry-compatible JSONL export
+pforge foundry register [--apply]     # Optional external-agent registration (dry-run by default)
+pforge foundry eval --run latest --include-content # Optional advisory evaluation
 pforge tour                           # Guided walkthrough of installed files
 pforge new-phase <name>               # Create plan + roadmap entry
 pforge branch <plan>                  # Git branch from plan's Branch Strategy
@@ -311,6 +336,8 @@ Plan Forge supports OpenAI-compatible HTTP endpoints via the `API_PROVIDERS` reg
 | Provider | Models | Env Var | Endpoint |
 |----------|--------|---------|----------|
 | **GitHub Copilot SDK / CLI** | Copilot-catalog models such as `claude-sonnet-5.5`, `gpt-6-sol`, `gemini-3.8-flash`, `grok-4.6`, `grok-4.7` | Copilot subscription + `gh auth login`, Copilot CLI auth, or `GITHUB_TOKEN` / `GH_TOKEN` / `COPILOT_GITHUB_TOKEN` | GitHub Copilot runtime; priced from `copilot-pricing.json` AI-credit token rates |
+| **Local OpenAI-compatible** | Any explicitly named `local/<model>` | `PFORGE_LOCAL_BASE_URL` (optional `PFORGE_LOCAL_API_KEY`) | Review, analysis, and quorum dry-run only; no tool loop and never a slice-execution worker. Missing usage is `null`, not zero. |
+| **Azure model router** | Models served by an Azure OpenAI / Foundry deployment | Azure endpoint plus key or Entra scope from `azure.entraScope` | Cost is attributed to the served model returned by the endpoint, plus `pricing.azureRouter.inputFeePerMTokens` when verified. |
 | **OpenAI** | `gpt-*`, `chatgpt-*` (e.g. `gpt-6-sol`, `gpt-6-astra`). Code-writing roles use `gh-copilot` when available; reviewer/analysis roles may prefer direct API on non-Copilot hosts when `OPENAI_API_KEY` is set | `OPENAI_API_KEY` | `api.openai.com/v1` |
 | **xAI Grok direct API** | Legacy/non-Copilot Grok IDs such as `grok-4.5`, `grok-4.20-0309-non-reasoning`; also direct fallback for `grok-4.6` / `grok-4.7` when routing prefers direct API | `XAI_API_KEY` | `api.x.ai/v1` |
 
@@ -351,7 +378,7 @@ CLI: `pforge github-status`
 
 ### GitHub Copilot SDK provider
 
-GitHub retired GitHub Models (`models.github.ai/inference`) on 2026-07-30; Forge-Master no longer uses that endpoint. The `githubCopilot` provider is backed by `@github/copilot-sdk`, exposes only Forge-Master's read-only tools, denies SDK permission requests, and is first in auto-selection. If Copilot auth is missing or session startup fails, Forge-Master falls back to Anthropic → OpenAI → xAI when those API keys are configured; only an explicit `forgeMaster.reasoningProvider` disables that fallback.
+GitHub retired GitHub Models (`models.github.ai/inference`) on 2026-07-30; Forge-Master no longer uses that endpoint. The `githubCopilot` provider is backed by the declared `@github/copilot-sdk` package, exposes only Forge-Master's read-only tools, denies SDK permission requests, and is first in auto-selection. The SDK adapter can normalize `@microsoft/copilot-sdk` v2 when an operator installs it separately, while preserving the v1 path and the unchanged default dependency. If Copilot auth is missing or session startup fails, Forge-Master falls back to Anthropic → OpenAI → xAI when those API keys are configured; only an explicit `forgeMaster.reasoningProvider` disables that fallback.
 
 ### Copilot Coding Agent Worker
 
@@ -497,14 +524,17 @@ Standalone (no MCP client needed): `node pforge-mcp/server.mjs --dashboard-only`
 
 ## Lifecycle Hooks (v2.29.0)
 
-Three hooks configured in `.forge.json` `hooks.*` block. Specs in `.github/hooks/*.md`.
+Copilot session hooks are configured in `.github/hooks/plan-forge.json`;
+LiveGuard/orchestration settings live in `.forge.json#hooks`; the ordered
+PreCommit chain lives in `.github/hooks/plan-forge/precommit.json`. Specs and
+scripts ship from `templates/.github/hooks/`.
 
 | Hook | Trigger | Behavior | Blocking? |
 |------|---------|----------|-----------|
 | **PreDeploy** | File write to `deploy/**`, `Dockerfile*`, `*.tf`; CLI command `docker push`, `git push`, `azd up` | Runs `forge_secret_scan`; blocks on findings (hard stop). Runs `forge_env_diff`; warns on missing keys. | Hard block on secrets; advisory on env gaps |
 | **PostSlice** | `git commit` with conventional commit message (`feat\|fix\|refactor\|...`) | Reads drift history; injects amber advisory (delta >5) or red warning (delta >10 or score <70) | Never blocks |
 | **PreAgentHandoff** | SessionStart with dirty branch, active plan, or `--resume-from` flag | Injects LiveGuard context header; runs regression guard on dirty files; POSTs snapshot to OpenClaw (fire-and-forget, 5s timeout). Skipped when `PFORGE_QUORUM_TURN` env var is set. | Never blocks |
-| **PreCommit chain** | `git commit` during `pforge run-plan` | Runs all entries listed in `hooks.preCommit.chain[]` in order. The built-in chain starts with `master-branch-reject` and `diff-classify`; any chain member can exit non-zero to abort the commit. | Yes (any chain member can block) |
+| **PreCommit chain** | `git commit` during `pforge run-plan` | Runs all entries listed in `.github/hooks/plan-forge/precommit.json` in order. The built-in chain includes `master-reject`, `diff-classify`, and `error-catalog`; the first blocking result aborts the commit. A legacy `plan-forge.json#hooks.preCommit.chain` remains readable for migration and emits a deprecation warning. | Yes (any chain member can block) |
 
 Config (`.forge.json`):
 ```json
@@ -513,15 +543,11 @@ Config (`.forge.json`):
     "preDeploy":       { "enabled": true, "blockOnSecrets": true, "warnOnEnvGaps": true, "scanSince": "HEAD~1" },
     "postSlice":       { "enabled": true, "silentDeltaThreshold": 5, "warnDeltaThreshold": 10, "scoreFloor": 70 },
     "preAgentHandoff": { "enabled": true, "injectContext": true, "runRegressionGuard": true, "cacheMaxAgeMinutes": 30, "minAlertSeverity": "medium" },
-    "preCommit": {
-      "chain": [
-        { "name": "master-branch-reject", "command": "node .github/hooks/PreCommit.mjs master-branch-reject" },
-        { "name": "diff-classify", "command": "node .github/hooks/PreCommit.mjs diff-classify" }
-      ]
-    }
+    "preCommit": { "rejectMasterDuringRun": true }
   },
   "network": { "allowed": ["api.x.ai", "api.openai.com", "api.anthropic.com"] },
-  "tools": { "deny": [] },
+  "permissions": { "unknownKinds": "reject" },
+  "scope": { "enforce": "warn", "allowExtra": ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"] },
   "openclaw": { "endpoint": "https://your-openclaw-instance", "apiKey": "see .forge/secrets.json" }
 }
 ```
@@ -530,9 +556,11 @@ Worker Guardrails configuration reference (v3.6.3):
 
 | Key | Purpose |
 |-----|---------|
-| `network.allowed` | Domain allowlist for outbound connections. Current mode is log-only (`PFORGE_NETWORK_LOG_ONLY=1`), so hosts are recorded per slice without blocking. |
-| `tools.deny` | Tool denylist — MCP tool names the orchestrator strips from the worker session (`tool-denied` if a denied tool is attempted). |
-| `hooks.preCommit.chain` | Ordered check chain before every commit during `pforge run-plan`. Built-ins begin with `master-branch-reject` and `diff-classify`; first non-zero exit aborts the chain. |
+| `network.allowed` / `network.enforce` | Plan-level outbound host allowlist. Every contacted host is recorded; the SDK URL handler and spawned-worker proxy reject non-matches when `network.enforce: true`. |
+| `tools.deny` | Plan-level MCP tool denylist applied to worker permission requests. |
+| `permissions.unknownKinds` | Default `reject` policy for unrecognized SDK permission kinds; `approve` is an explicit compatibility opt-in. |
+| `scope.enforce` | `off`, `warn` (default), or `strict` changed-path policy. Forbidden paths fail in every mode. |
+| `.github/hooks/plan-forge/precommit.json#chain` | Ordered check chain before every commit during `pforge run-plan`. The first blocking entry aborts the chain. |
 
 ## Pipeline (6 Steps)
 
@@ -575,7 +603,8 @@ Plan frontmatter keys:
 
 | Key | Meaning |
 |-----|---------|
-| `network.allowed` | Outbound host allowlist for a slice. When present, the orchestrator starts the network proxy in log-only mode (`PFORGE_NETWORK_LOG_ONLY=1`) and records contacted hostnames per slice. |
+| `network.allowed` | Outbound host allowlist for a slice. The orchestrator records contacted hosts and, when `network.enforce` is true, rejects non-matches. |
+| `network.enforce` | When `true`, reject URL/host requests outside `network.allowed`; when `false`, preserve compatibility and record the same hosts. |
 | `lockHash` | SHA-256 of the plan file at the time it was hardened. Mismatches (`lock-hash-mismatch`) abort execution to prevent running a stale plan against changed code. |
 | `tools.deny` | MCP tool denylist applied at worker-session init. Denied tools are removed from the worker's visible tool list and attempted use surfaces `tool-denied`. |
 

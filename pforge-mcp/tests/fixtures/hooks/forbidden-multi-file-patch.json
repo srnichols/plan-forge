@@ -1,0 +1,16 @@
+{
+  "name": "multi-file patch containing a forbidden path",
+  "payload": {
+    "cwd": "{{CWD}}",
+    "toolName": "apply_patch",
+    "toolArgs": "*** Begin Patch\n*** Add File: allowed.txt\n+safe\n*** Add File: secret.txt\n+fixture\n*** End Patch"
+  },
+  "expected": {
+    "toolName": "apply_patch",
+    "filePaths": [
+      "allowed.txt",
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

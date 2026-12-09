@@ -119,7 +119,7 @@ window.GLOSSARY_TERMS = {
   "Forge Intelligence": "Build-time self-improvement: auto-tuning escalation chains, cost calibration, adaptive quorum thresholds, slice splitting advisories. The forge gets smarter every run.",
   "Recurring Incident": "When 3+ incidents hit the same files in 30 days, LiveGuard auto-escalates severity and marks the pattern as systemic.",
   "Deploy Journal": "Append-only deploy history exposed via forge_deploy_journal. Each entry records environment, commit, slice range, gates passed, and outcome, the source of truth for \"what shipped when\" and the basis for rollback decisions.",
-  "PreCommit Chain": "Ordered list of validation scripts declared in hooks.preCommit.chain[] that run before every slice commit.",
+  "PreCommit Chain": "Ordered list of validation scripts in .github/hooks/plan-forge/precommit.json#chain[] that run before every slice commit. The legacy plan-forge.json#hooks.preCommit.chain form is migration-only.",
   "Diff Classifier": "The forge_diff_classify MCP tool that scans staged git diffs for security and quality issues.",
   "Plan Lock Hash": "SHA-256 hash stored in lockHash frontmatter; the orchestrator refuses to run if the plan body has drifted.",
   "Tool Denylist": "The tools.deny frontmatter field that strips listed MCP tools from the worker's session.",

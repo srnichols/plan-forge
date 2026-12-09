@@ -1,0 +1,17 @@
+{
+  "name": "camelCase object arguments",
+  "payload": {
+    "cwd": "{{CWD}}",
+    "toolName": "edit",
+    "toolArgs": {
+      "target_file": "secret.txt"
+    }
+  },
+  "expected": {
+    "toolName": "edit",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

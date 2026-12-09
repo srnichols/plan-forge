@@ -209,6 +209,10 @@ COMMANDS:
                       Flags: --quorum[=<preset>] or --models m1,m2 (multi-model review, also of source files), --mode plan|file
   diagnose <file>   Multi-model bug investigation — root causes and fixes. Flags: --models m1,m2, --quorum=<preset>
   run-plan <plan>   Execute a hardened plan — spawn CLI workers, validate at every boundary, track tokens
+  cost              Print token cost and verified-outcome scorecard. Flags: --scorecard, --runs <n>
+  eval export       Export offline Foundry-evaluation JSONL. Flags: --run, --out, --include-content
+  foundry register  Preview/apply an external-agent registration. Flags: --dry-run (default), --apply
+  foundry eval      Run an advisory stored-response evaluation. Flags: --run, --include-content, --fail-on-fail
   org-rules export  Export org custom instructions from .github/instructions/ for GitHub org settings
   drift             Score codebase against architecture guardrail rules — track drift over time
   incident <desc>   Capture an incident — record description, severity, affected files, and optional resolvedAt for MTTR
@@ -5042,6 +5046,83 @@ cmd_quorum_analyze() {
     "
 }
 
+# ─── Command: eval ─────────────────────────────────────────────────────
+cmd_eval() {
+    local subcommand="${1:-}"
+    if [ "$subcommand" != "export" ]; then
+        echo "Usage: pforge eval export [--format foundry-jsonl] [--run <id|latest>] [--out <file>] [--include-content]" >&2
+        exit 1
+    fi
+    shift
+    (
+        cd "$REPO_ROOT" || exit 1
+        node "$REPO_ROOT/pforge-mcp/eval-export.mjs" --cwd "$REPO_ROOT" "$@"
+    )
+}
+
+# ─── Command: foundry ──────────────────────────────────────────────────
+cmd_foundry() {
+    local subcommand="${1:-}"
+    shift 2>/dev/null || true
+    case "$subcommand" in
+        register)
+            node "$REPO_ROOT/pforge-mcp/foundry/register.mjs" --cwd "$REPO_ROOT" "$@"
+            ;;
+        eval)
+            node "$REPO_ROOT/pforge-mcp/foundry/evals.mjs" --cwd "$REPO_ROOT" "$@"
+            ;;
+        *)
+            echo "Usage: pforge foundry register [--dry-run|--apply] | eval --run <id|latest> --include-content [--fail-on-fail]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+# ─── Command: cost ─────────────────────────────────────────────────────
+cmd_cost() {
+    local scorecard_only=false
+    local runs=20
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --scorecard) scorecard_only=true; shift ;;
+            --runs)
+                if [ -z "${2:-}" ]; then
+                    echo "ERROR: --runs requires a value." >&2
+                    exit 1
+                fi
+                runs="$2"
+                shift 2
+                ;;
+            --runs=*) runs="${1#--runs=}"; shift ;;
+            *)
+                echo "ERROR: Unknown cost option '$1'." >&2
+                echo "Usage: pforge cost [--scorecard] [--runs <n>]" >&2
+                exit 1
+                ;;
+        esac
+    done
+
+    (
+        cd "$REPO_ROOT" || exit 1
+        node --input-type=module -e '
+import { getCostReport } from "./pforge-mcp/orchestrator/forge-io.mjs";
+import { buildRunScorecard } from "./pforge-mcp/cost-service.mjs";
+const [cwd, scorecardFlag, runLimit] = process.argv.slice(1);
+const parsedRuns = Number(runLimit);
+if (!Number.isInteger(parsedRuns) || parsedRuns < 1 || parsedRuns > 100) {
+  process.stderr.write("ERROR: --runs must be an integer from 1 to 100.\n");
+  process.exit(1);
+}
+const scorecard = buildRunScorecard({ cwd, maxRuns: parsedRuns });
+const report = getCostReport(cwd);
+const output = scorecardFlag.toLowerCase() === "true"
+  ? scorecard
+  : { ...report, scorecard };
+process.stdout.write(JSON.stringify(output, null, 2) + "\n");
+' "$REPO_ROOT" "$scorecard_only" "$runs"
+    )
+}
+
 # ─── Command: health-trend ─────────────────────────────────────────────
 cmd_health_trend() {
     local days=30
@@ -7809,6 +7890,9 @@ case "$COMMAND" in
     analyze)      cmd_analyze "$@" ;;
     diagnose)     cmd_diagnose "$@" ;;
     run-plan)     cmd_run_plan "$@" ;;
+    eval)         cmd_eval "$@" ;;
+    foundry)      cmd_foundry "$@" ;;
+    cost)         cmd_cost "$@" ;;
     org-rules)    cmd_org_rules "$@" ;;
     drift)        cmd_drift "$@" ;;
     incident)     cmd_incident "$@" ;;

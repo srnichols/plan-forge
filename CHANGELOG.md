@@ -7,6 +7,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Copilot-host guardrails now match the current harness contract: the JS/Bash/PowerShell forbidden-path implementations share golden payload fixtures, hook responses use the dual top-level/nested deny shape, `plan-forge.json` declares version 1, the PreCommit chain migrates to `plan-forge/precommit.json`, and setup writes a root `.mcp.json` without changing `.vscode/mcp.json` or `.claude/mcp.json`.
+- Worker permission and scope decisions are explicit and auditable. Unknown SDK permission kinds reject by default, `tools.deny` filters MCP requests, `network.allowed` plus `network.enforce` controls URL hosts, `scope.enforce` supports `off`, `warn` and `strict`, and the GitHub action plus ruleset recipes provide a PR-time backstop.
+- OpenTelemetry output now emits real `chat-completed` spans and token metrics, `gen_ai.operation.name`, stable `gen_ai.agent.id`, conversation/run correlation, active parent links, and tool `pforge.run.id` values while keeping prompt and completion text out of spans.
+- `local/<model>` routes bounded review, analysis and quorum dry-run requests to an existing OpenAI-compatible server; Azure model-router calls now attribute cost to the served model and a separately dated optional router fee.
+- Every slice result records a bounded routing decision, and `forge_cost_report` / `pforge cost --scorecard` expose acceptance, first-pass, retry, gate-failure, cost-per-accepted-slice and duration outcome measures.
+- `pforge eval export` writes offline Foundry-compatible JSONL with redacted opt-in content. Optional `pforge foundry register` and `pforge foundry eval` commands are off by default, dry-run/skip before egress, report `Unavailable` honestly, and load the adapter only on the explicit command path.
+- Every MCP tool carries conservative annotations, while a guard proves those hints never drive authorization. The docs include least-privilege `.mcp.json`, Copilot CLI and managed-settings recipes.
+- A lazy Copilot SDK compatibility seam accepts `@microsoft/copilot-sdk` v2 when an operator installs it and preserves the declared `@github/copilot-sdk` v1 route otherwise.
+- Report-only CHANGELOG duplicate and manual-link guards now fail on a new duplicate/version or broken link while preserving reviewed baselines. The final manual, research, capabilities, schema and roadmap references reflect the Phase-63 implementation.
+
+### Changed
+
+- Phase-63 keeps `scope.enforce: "warn"`, `foundry.enabled: false`, explicit local/Azure/Foundry selection, advisory MCP annotations, and `@github/copilot-sdk` as the installed default. The sole approved default-policy change is D3: unknown SDK permission kinds now reject instead of broadly approving.
+
+### Deprecated
+
+- The legacy `.github/hooks/plan-forge.json#hooks.preCommit` chain remains readable for two minor releases but now emits a warning. Run `pforge update` to migrate the chain into `.github/hooks/plan-forge/precommit.json`.
+
+### Fixed
+
+- Documentation and generated references now describe the implementation after Phase-63: Copilot hook trust, the dedicated PreCommit config, root `.mcp.json`, permission and scope policy, OTel span/metric identity, the local and Azure-routed provider surfaces, bounded routing evidence, optional Foundry behavior, and the SDK compatibility seam. The `.forge/` schema, README, ROADMAP, manual, capabilities reference, generated tool surface and published-site links are reconciled without rewriting historical CHANGELOG releases.
+
 ## [3.35.9] — 2026-11-04 — the pipeline agents no longer say they start each other as subagents, and the release rehearsal names the tests that fail
 
 ### Fixed

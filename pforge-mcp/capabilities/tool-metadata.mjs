@@ -199,7 +199,19 @@ export const TOOL_METADATA = {
     errors: {
       NO_RUNS: { message: "No runs found", recovery: "Run forge_run_plan first" },
     },
-    example: { input: {}, output: { status: "completed", passed: 4, failed: 0 } },
+    example: {
+      input: {},
+      output: {
+        status: "completed",
+        passed: 4,
+        failed: 0,
+        sliceResults: [{
+          number: "1",
+          status: "passed",
+          routing: { source: "default", chosen: "gpt-default" },
+        }],
+      },
+    },
   },
   forge_cost_report: {
     intent: ["read", "cost", "billing"],
@@ -209,11 +221,44 @@ export const TOOL_METADATA = {
     addedIn: "2.0.0",
     prerequisites: [],
     produces: [],
-    consumes: [".forge/cost-history.json", ".forge/model-performance.json"],
+    consumes: [".forge/cost-history.json", ".forge/model-performance.json", ".forge/runs/"],
     sideEffects: [],
     errors: {},
-    agentGuidance: "Use this for actual token and USD spend. gh-copilot runs are priced from copilot-pricing.json AI-credit token rates; claude-cli, codex-cli, and grok-cli remain flat subscription providers. Historical total_premium_requests may appear for back-compat but is not the current USD basis for gh-copilot.",
-    example: { input: {}, output: { runs: 5, total_cost_usd: 1.23, by_model: {}, forge_model_stats: { "claude-sonnet-5.5": { total_slices: 10, passed: 9, failed: 1, success_rate: 0.9, avg_cost_usd: 0.05 } } } },
+    agentGuidance: "Use this for actual token and USD spend plus cost per verified accepted slice. gh-copilot runs are priced from copilot-pricing.json AI-credit token rates; claude-cli, codex-cli, and grok-cli remain flat subscription providers. The scorecard is capped at 10 deterministic model/worker rows and reports an explicit empty state.",
+    example: {
+      input: { runs: 20 },
+      output: {
+        runs: 5,
+        total_cost_usd: 1.23,
+        by_model: {},
+        forge_model_stats: {
+          "claude-sonnet-5.5": {
+            total_slices: 10,
+            passed: 9,
+            failed: 1,
+            success_rate: 0.9,
+            avg_cost_usd: 0.05,
+          },
+        },
+        scorecard: {
+          runsScanned: 20,
+          rows: [{
+            model: "claude-sonnet-5.5",
+            worker: "gh-copilot",
+            slicesAttempted: 10,
+            accepted: 9,
+            firstPass: 0.778,
+            retriesPerAccepted: 0.333,
+            gateFailRate: 0.2,
+            costPerAccepted: 0.13,
+            medianDurationMs: 65000,
+          }],
+          totalRows: 1,
+          truncated: false,
+          message: "Scorecard covers 10 attempted slices across 5 recent runs.",
+        },
+      },
+    },
   },
   forge_delegate_review: {
     intent: ["review", "delegate", "code-review", "pr"],
@@ -2013,7 +2058,7 @@ export const TOOL_METADATA = {
     addedIn: "2.99.0",
     prerequisites: [],
     produces: [".github/copilot-memory-hints.md"],
-    consumes: [".forge/trajectories/", ".forge/auto-skills/", ".forge/brain/"],
+    consumes: [".forge/trajectories/", ".forge/skills-auto/", ".forge/brain/"],
     sideEffects: ["writes .github/copilot-memory-hints.md (additive, hash-deduped soft-sync)"],
     writesFiles: true,
     network: false,
@@ -2432,6 +2477,59 @@ export const TOOL_METADATA = {
     },
   },
 };
+
+const TOOL_TITLE_WORDS = Object.freeze({
+  api: "API",
+  ci: "CI",
+  cli: "CLI",
+  dlq: "DLQ",
+  github: "GitHub",
+  mcp: "MCP",
+  openbrain: "OpenBrain",
+  otel: "OTel",
+  pr: "PR",
+  sdk: "SDK",
+  url: "URL",
+});
+
+const DESTRUCTIVE_SIDE_EFFECT_PATTERN = /\b(?:clear(?:s)?|delete(?:s)?|destroy(?:s)?|drain|purge|remove(?:s)?)\b/i;
+
+function buildToolTitle(name) {
+  return name.replace(/^forge_/, "")
+    .split("_")
+    .map((word) => TOOL_TITLE_WORDS[word] ?? `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
+    .join(" ");
+}
+
+/**
+ * Derive MCP tool annotations from the authoritative capability metadata.
+ * These values are advisory hints; authorization must never read them.
+ * @param {{ name: string, title?: string }} tool
+ * @returns {{
+ *   title: string,
+ *   readOnlyHint: boolean,
+ *   destructiveHint: boolean,
+ *   openWorldHint: boolean,
+ *   idempotentHint?: boolean
+ * }}
+ */
+export function buildToolAnnotations(tool) {
+  const metadata = TOOL_METADATA[tool.name] ?? {};
+  const hasDestructiveSideEffect = metadata.sideEffects?.some(
+    (effect) => DESTRUCTIVE_SIDE_EFFECT_PATTERN.test(effect),
+  ) ?? false;
+  const annotations = {
+    title: metadata.title ?? tool.title ?? buildToolTitle(tool.name),
+    readOnlyHint: metadata.writesFiles === false && metadata.sideEffects?.length === 0,
+    destructiveHint: metadata.writesFiles === true
+      && (metadata.risk === "high" || hasDestructiveSideEffect),
+    openWorldHint: metadata.network === true,
+  };
+  if (typeof metadata.idempotent === "boolean") {
+    annotations.idempotentHint = metadata.idempotent;
+  }
+  return annotations;
+}
 
 export const WORKFLOWS = {
   "execute-plan": {

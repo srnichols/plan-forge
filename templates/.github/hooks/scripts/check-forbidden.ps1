@@ -14,18 +14,102 @@ $repoRoot = git rev-parse --show-toplevel 2>$null
 if (-not $repoRoot) { $repoRoot = "." }
 $repoPrefix = ($repoRoot -replace '\\', '/').TrimEnd('/') + '/'
 
-# Parse tool name and file path from JSON input
-$toolName = if ($hookInput -match '"tool_name"\s*:\s*"([^"]+)"') { $Matches[1] } else { "" }
-$filePath = if ($hookInput -match '"filePath"\s*:\s*"([^"]+)"') { $Matches[1] } else { "" }
-
-# Only check file-editing tools
-$editTools = @('editFiles', 'create_file', 'replace_string_in_file', 'insert_edit_into_file', 'multi_replace_string_in_file')
-if ($toolName -notin $editTools) {
+try {
+    $payload = $hookInput | ConvertFrom-Json -ErrorAction Stop
+}
+catch {
+    [Console]::Error.WriteLine("Plan Forge hook: malformed JSON input; allowing tool call")
     Write-Output "{}"
     exit 0
 }
 
-if (-not $filePath) {
+function Get-ExactPropertyValue([object]$Object, [string]$Name) {
+    if ($null -eq $Object) { return $null }
+    foreach ($property in $Object.PSObject.Properties) {
+        if ([string]::Equals($property.Name, $Name, [System.StringComparison]::Ordinal)) {
+            return $property.Value
+        }
+    }
+    return $null
+}
+
+function Get-PatchPaths([string]$Content) {
+    $paths = @()
+    foreach ($line in ($Content -split "\r?\n")) {
+        $header = [regex]::Match($line, '^\s*\*{3}\s+(?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$')
+        if ($header.Success) { $paths += $header.Groups[1].Value }
+        $diff = [regex]::Match($line, '^\s*\+\+\+ b/(.+?)\s*$')
+        if ($diff.Success) { $paths += $diff.Groups[1].Value }
+    }
+    return @($paths)
+}
+
+function Get-ArgumentPaths([object]$Value) {
+    if ($null -eq $Value) { return @() }
+    if ($Value -is [string]) {
+        try {
+            $decoded = $Value | ConvertFrom-Json -ErrorAction Stop
+            if ($decoded -isnot [string] -or -not [string]::Equals($decoded, $Value, [System.StringComparison]::Ordinal)) {
+                return @(Get-ArgumentPaths $decoded)
+            }
+        }
+        catch {
+            # Raw patch text is expected to fail JSON parsing.
+        }
+        return @(Get-PatchPaths $Value)
+    }
+    if ($Value -is [System.Collections.IEnumerable] -and $Value -isnot [System.Collections.IDictionary]) {
+        $paths = @()
+        foreach ($entry in $Value) { $paths += Get-ArgumentPaths $entry }
+        return @($paths)
+    }
+
+    $paths = @()
+    foreach ($property in $Value.PSObject.Properties) {
+        if ([regex]::IsMatch($property.Name, '^(filePath|file_path|path|file|filename|target_file)$') -and $property.Value -is [string]) {
+            $paths += $property.Value
+        }
+        elseif ($property.Value -and $property.Value -isnot [string]) {
+            $paths += Get-ArgumentPaths $property.Value
+        }
+    }
+    return @($paths)
+}
+
+function Resolve-HookPath([string]$Path, [string]$Cwd) {
+    $trimmed = $Path.Trim()
+    if (-not $Cwd -or [System.IO.Path]::IsPathRooted($trimmed)) { return $trimmed }
+    return [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($Cwd, $trimmed))
+}
+
+$toolNameValue = Get-ExactPropertyValue $payload "toolName"
+if ($null -eq $toolNameValue) { $toolNameValue = Get-ExactPropertyValue $payload "tool_name" }
+$toolName = if ($null -eq $toolNameValue) { "" } else { [string]$toolNameValue }
+$requestCwd = [string](Get-ExactPropertyValue $payload "cwd")
+
+# Only check file-editing tools
+$editTools = @(
+    'editFiles', 'create_file', 'replace_string_in_file',
+    'insert_edit_into_file', 'multi_replace_string_in_file',
+    'edit', 'create', 'str_replace_editor', 'apply_patch', 'Edit', 'Write'
+)
+if ([Array]::IndexOf($editTools, $toolName) -lt 0) {
+    Write-Output "{}"
+    exit 0
+}
+
+$filePaths = @()
+$localPath = Get-ExactPropertyValue $payload "filePath"
+if ($localPath -is [string]) { $filePaths += Resolve-HookPath $localPath $requestCwd }
+$toolArgs = Get-ExactPropertyValue $payload "toolArgs"
+$hasToolArgs = $null -ne $toolArgs
+if (-not $hasToolArgs) { $toolArgs = Get-ExactPropertyValue $payload "tool_input" }
+foreach ($path in @(Get-ArgumentPaths $toolArgs)) {
+    $filePaths += Resolve-HookPath $path $requestCwd
+}
+$filePaths = @($filePaths | Where-Object { $_ } | Select-Object -Unique)
+
+if ($filePaths.Count -eq 0) {
     Write-Output "{}"
     exit 0
 }
@@ -87,32 +171,38 @@ foreach ($section in [regex]::Matches($planContent, $sectionPattern)) {
     }
 }
 
-# Match the repo-relative path: JSON-escaped Windows separators become "/",
-# and the repository root is stripped so a hint cannot match a parent folder.
-$normalizedPath = $filePath -replace '\\\\', '/' -replace '\\', '/'
-if ($normalizedPath.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-    $normalizedPath = $normalizedPath.Substring($repoPrefix.Length)
-}
 $planRel = $activePlan -replace '\\', '/'
 if ($planRel.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     $planRel = $planRel.Substring($repoPrefix.Length)
 }
 
-foreach ($fp in $paths) {
-    # "*" is the only wildcard; a bare word matches only a whole path segment.
-    $hint = $fp -replace '\\', '/'
-    if ($hint -match '^[A-Za-z0-9_-]+$') {
-        $pattern = '(^|/)' + $hint + '($|/)'
-    } else {
-        $pattern = [regex]::Escape($hint) -replace '\\\*', '.*'
+foreach ($filePath in $filePaths) {
+    $normalizedPath = $filePath -replace '\\\\', '/' -replace '\\', '/'
+    if ($normalizedPath.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $normalizedPath = $normalizedPath.Substring($repoPrefix.Length)
     }
-    if ([regex]::IsMatch($normalizedPath, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
-        # $filePath is still JSON-escaped from the payload; the hint and plan path are not.
-        $hintJson = $fp -replace '\\', '\\' -replace '"', '\"'
-        $planJson = $planRel -replace '\\', '\\' -replace '"', '\"'
-        $reason = "BLOCKED: '$filePath' matches Forbidden Action '$hintJson' in the active plan ($planJson). Modifying this path is not allowed."
-        Write-Output "{`"hookSpecificOutput`":{`"hookEventName`":`"PreToolUse`",`"permissionDecision`":`"deny`",`"permissionDecisionReason`":`"$reason`"}}"
-        exit 0
+    foreach ($fp in $paths) {
+        # "*" is the only wildcard; a bare word matches only a whole path segment.
+        $hint = $fp -replace '\\', '/'
+        if ($hint -match '^[A-Za-z0-9_-]+$') {
+            $pattern = '(^|/)' + $hint + '($|/)'
+        } else {
+            $pattern = [regex]::Escape($hint) -replace '\\\*', '.*'
+        }
+        if ([regex]::IsMatch($normalizedPath, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
+            $reason = "BLOCKED: '$normalizedPath' matches Forbidden Action '$fp' in the active plan ($planRel). Modifying this path is not allowed."
+            $response = [ordered]@{
+                permissionDecision = "deny"
+                permissionDecisionReason = $reason
+                hookSpecificOutput = [ordered]@{
+                    hookEventName = "PreToolUse"
+                    permissionDecision = "deny"
+                    permissionDecisionReason = $reason
+                }
+            }
+            Write-Output ($response | ConvertTo-Json -Depth 4 -Compress)
+            exit 0
+        }
     }
 }
 

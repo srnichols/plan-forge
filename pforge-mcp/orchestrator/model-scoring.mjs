@@ -27,6 +27,7 @@ export { scoreSliceComplexity } from "./review-watcher.mjs";
 export { loadModelPerformance, aggregateModelStats } from "./forge-io.mjs";
 export { isApiOnlyModel, assessQuorumViability } from "./worker-spawn.mjs";
 export { QUORUM_PRESETS } from "./constants.mjs";
+export { explainRouting } from "./auto-tier.mjs";
 
 /** Fewest slices of history before a model can be recommended. */
 const MIN_SAMPLE = 3;

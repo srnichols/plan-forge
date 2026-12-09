@@ -12,42 +12,14 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
+import { redactValue } from "../redaction.mjs";
 
 // ─── Frozen Enums ─────────────────────────────────────────────────────
 export const SEVERITY_VALUES = Object.freeze(["blocker", "high", "medium", "low", "polish"]);
 export const SURFACE_VALUES  = Object.freeze(["crucible", "forge-exec", "tempering", "liveguard", "forge-shop", "cli", "docs"]);
 export const STATUS_VALUES   = Object.freeze(["open", "fixed", "wontfix", "duplicate"]);
 export const OWNER_ARC_VALUES = Object.freeze(["TEMPER", "FORGE-SHOP", "TESTBED", "AUTO-UPDATE", "MANUAL"]);
-
-// ─── Redaction ────────────────────────────────────────────────────────
-const SECRET_PATTERNS = [
-  /ghp_[A-Za-z0-9]{36,}/g,
-  /gho_[A-Za-z0-9]{36,}/g,
-  /sk-[A-Za-z0-9]{20,}/g,
-  /Bearer\s+[A-Za-z0-9._\-]{20,}/gi,
-  /xai-[A-Za-z0-9]{20,}/g,
-  /AKIA[A-Z0-9]{16}/g,
-];
-
-function redact(text) {
-  if (typeof text !== "string") return text;
-  let result = text;
-  for (const pat of SECRET_PATTERNS) {
-    result = result.replace(pat, "[REDACTED]");
-  }
-  return result;
-}
-
-function redactObject(obj) {
-  if (typeof obj === "string") return redact(obj);
-  if (Array.isArray(obj)) return obj.map(redactObject);
-  if (obj && typeof obj === "object") {
-    const out = {};
-    for (const [k, v] of Object.entries(obj)) out[k] = redactObject(v);
-    return out;
-  }
-  return obj;
-}
+const MAX_SLUG_LENGTH = 40;
 
 // ─── Slug ─────────────────────────────────────────────────────────────
 export function toSlug(title) {
@@ -55,7 +27,7 @@ export function toSlug(title) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 40);
+    .slice(0, MAX_SLUG_LENGTH);
 }
 
 // ─── Validation ───────────────────────────────────────────────────────
@@ -122,8 +94,8 @@ export function logFinding(finding, { hub, projectRoot }) {
   }
 
   const sanitized = { ...finding };
-  sanitized.observed = redactObject(sanitized.observed);
-  if (sanitized.artefacts) sanitized.artefacts = redactObject(sanitized.artefacts);
+  sanitized.observed = redactValue(sanitized.observed);
+  if (sanitized.artefacts) sanitized.artefacts = redactValue(sanitized.artefacts);
 
   const dir = ensureFindingsDir(projectRoot);
   const existing = findExistingByFindingId(dir, finding.findingId);

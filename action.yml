@@ -34,6 +34,18 @@ inputs:
     description: 'Minimum consistency score to pass (0-100, default: 60)'
     required: false
     default: '60'
+  scope-check:
+    description: 'Validate changed paths and lockHash against one active plan (opt-in)'
+    required: false
+    default: 'false'
+  plan:
+    description: 'Plan path for scope-check (defaults to .forge/active-plan)'
+    required: false
+    default: ''
+  base-ref:
+    description: 'Git ref to diff against (defaults to origin/$GITHUB_BASE_REF or HEAD^)'
+    required: false
+    default: ''
 
 outputs:
   passed:
@@ -63,5 +75,8 @@ runs:
         INPUT_ANALYZE: ${{ inputs.analyze }}
         INPUT_ANALYZE_PLAN: ${{ inputs.analyze-plan }}
         INPUT_ANALYZE_THRESHOLD: ${{ inputs.analyze-threshold }}
+        INPUT_SCOPE_CHECK: ${{ inputs.scope-check }}
+        INPUT_PLAN: ${{ inputs.plan }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
       run: |
         bash "${GITHUB_ACTION_PATH}/scripts/validate-action.sh"

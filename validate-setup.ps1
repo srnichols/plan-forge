@@ -562,6 +562,15 @@ else {
     $warn++
 }
 
+# Root Copilot MCP configuration (informational for backward compatibility)
+$rootMcpPath = Join-Path $ProjectPath ".mcp.json"
+if (Test-Path $rootMcpPath) {
+    Write-Host "  INFO  .mcp.json: present (Copilot MCP configuration)" -ForegroundColor DarkGray
+}
+else {
+    Write-Host "  INFO  .mcp.json: not present (run setup.ps1 to add)" -ForegroundColor DarkGray
+}
+
 # Dashboard (served by MCP server on :3100/dashboard)
 $dashboardPath = Join-Path $ProjectPath "pforge-mcp/dashboard/index.html"
 if (Test-Path $dashboardPath) {

@@ -1,9 +1,10 @@
 /**
  * Plan Forge — lint: a task asks to change a file the slice's scope does not allow (meta-bug #380).
  *
- * The scope guard blocks or reverts a worker's change outside the slice's `[scope:]` list, so a task
- * that says "create `docs/x.html`" while the scope omits it sets the worker up to fail. About ten of
- * the plan-defect meta-bugs filed before this lint shared that cause.
+ * Scope enforcement records or fails a worker's change outside the slice's `[scope:]` list according
+ * to `scope.enforce` and never auto-reverts, so a task that says "create `docs/x.html`" while the
+ * scope omits it sets the worker up to fail or emit a durable warning. About ten of the plan-defect
+ * meta-bugs filed before this lint shared that cause.
  *
  * Deliberately narrow, because the lint only warns and a noisy lint gets muted. A naive check of
  * "every backticked path against the scope" flagged 13% of the slices in docs/plans, and nearly all
@@ -168,8 +169,8 @@ export function lintTaskFilesOutsideScope(plan) {
       message:
         `Slice ${slice.number} ("${slice.title}"): a task asks to change ${describeList(outside, MAX_LISTED_PATHS, (path) => `\`${path}\``)}, ` +
         `which the slice's scope (${describeList(slice.scope, MAX_LISTED_SCOPE, (entry) => entry)}) does not allow. ` +
-        "The scope guard blocks or reverts a change outside the scope: add the file to the slice's scope, " +
-        "or reword the task if the file is only read.",
+        "The active scope.enforce mode records the drift in warn mode and fails it in strict mode; it never auto-reverts. " +
+        "Add the file to the slice's scope, or reword the task if the file is only read.",
     });
   }
   return warnings;

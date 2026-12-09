@@ -1,7 +1,7 @@
 /**
  * Plan Forge — Phase-60 Slice 2: SDK-backed worker for COPILOT_SERVABLE models.
  *
- * Wraps @github/copilot-sdk CopilotClient/createSession to run a slice prompt
+ * Wraps the Copilot SDK CopilotClient/createSession adapter to run a slice prompt
  * without spawning a CLI process. Selected by spawnWorker() only when
  * routing.copilotSdk === "prefer"; the existing spawn path is the fallback.
  *
@@ -15,15 +15,20 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveFrameworkVersion } from "../update-check.mjs";
+import { PERMISSION_DECISION_EVENT } from "../enums.mjs";
+import { SECURITY_RISK } from "./constants.mjs";
+import {
+  openCopilotSdkSession,
+  SDK_AUTO_TIERS,
+} from "./copilot-sdk-adapter.mjs";
+
+export { SDK_AUTO_TIERS };
 
 /** Same default as the spawn path's worker timeout. */
 const DEFAULT_SDK_TIMEOUT_MS = 1_200_000;
 
 /** Message provenance for orchestrator-sent prompts (SDK MessageSource `agent-*`). */
 export const ORCHESTRATOR_MESSAGE_SOURCE = "agent-pforge-orchestrator";
-
-/** Tiers accepted by the SDK's `autoTier` session option. */
-export const SDK_AUTO_TIERS = Object.freeze(["efficiency", "balance", "intelligence", "fast"]);
 
 let _clientInfo = null;
 
@@ -40,13 +45,6 @@ export function buildSdkClientInfo() {
   return _clientInfo;
 }
 
-/** Config shared by createSession and resumeSession. */
-function _sessionConfig({ model, onPermissionRequest, onEvent, cwd, autoTier }) {
-  const config = { model, onPermissionRequest, onEvent, workingDirectory: cwd };
-  if (SDK_AUTO_TIERS.includes(autoTier)) config.autoTier = autoTier;
-  return config;
-}
-
 // ─── Default SDK factory (lazy import to avoid hard dependency) ───────────────
 
 /**
@@ -61,27 +59,16 @@ async function _defaultCreateSession({ model, cwd, onPermissionRequest, onEvent,
     // Declining here makes spawnWorker keep their direct API path.
     throw Object.assign(new Error(`BYOK provider "${provider.type}" is not supported through the Copilot SDK; using the direct API`), { code: "SDK_BYOK_UNSUPPORTED" });
   }
-  let sdk;
-  try {
-    sdk = await import("@github/copilot-sdk");
-  } catch (err) {
-    throw Object.assign(
-      new Error(`@github/copilot-sdk not available: ${err.message}`),
-      { code: "SDK_IMPORT_FAILED" },
-    );
-  }
-  const { CopilotClient } = sdk;
-  const client = new CopilotClient({ useLoggedInUser: true, workingDirectory: cwd, clientInfo: buildSdkClientInfo() });
-  try {
-    const config = _sessionConfig({ model, onPermissionRequest, onEvent, cwd, autoTier });
-    const session = resume && sessionId
-      ? await client.resumeSession(sessionId, config)
-      : await client.createSession(sessionId ? { ...config, sessionId } : config);
-    return { session, client };
-  } catch (err) {
-    await _stopClient(client);
-    throw err;
-  }
+  return openCopilotSdkSession({
+    model,
+    cwd,
+    onPermissionRequest,
+    onEvent,
+    sessionId,
+    resume,
+    autoTier,
+    clientInfo: buildSdkClientInfo(),
+  });
 }
 
 async function _stopClient(client) {
@@ -105,9 +92,14 @@ async function _closeSession({ session, client }) {
 
 // ─── Permission handler ───────────────────────────────────────────────────────
 
-const DESTRUCTIVE_SHELL = [/^(rm|del|rmdir|rd)\b/i, /\brf\b/];
+const DESTRUCTIVE_SHELL = [
+  /^(rm|del|rmdir|rd)\b/i,
+  /\brf\b/,
+  /\bremove-item\b.*-(?:recurse|force)\b/i,
+];
 const APPROVE = Object.freeze({ kind: "approve-once" });
 const reject = (feedback) => ({ kind: "reject", feedback });
+const MAX_EVENT_TEXT = 240;
 
 function _isForbiddenWrite(fileName, cwd, forbiddenSet) {
   const normalised = String(fileName || "").replace(/\\/g, "/");
@@ -119,37 +111,210 @@ function _isForbiddenWrite(fileName, cwd, forbiddenSet) {
   return false;
 }
 
+function _boundedEventText(value, fallback = "") {
+  const text = String(value ?? fallback).replace(/[\r\n\t]+/g, " ").trim();
+  return text.length <= MAX_EVENT_TEXT ? text : `${text.slice(0, MAX_EVENT_TEXT - 1)}…`;
+}
+
+function _normaliseHost(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  try {
+    const url = new URL(text.includes("://") ? text : `https://${text}`);
+    return url.hostname.toLowerCase();
+  } catch {
+    return text.split(":")[0].replace(/\.$/, "").toLowerCase();
+  }
+}
+
+function _requestHost(request) {
+  return _normaliseHost(request?.url ?? request?.uri ?? request?.host ?? request?.hostname);
+}
+
+function _isHostAllowed(host, allowlist) {
+  if (!Array.isArray(allowlist) || allowlist.length === 0) return true;
+  return allowlist.some((pattern) => {
+    const allowed = _normaliseHost(pattern);
+    if (!allowed || !host) return false;
+    if (allowed.startsWith("*.")) return host.endsWith(allowed.slice(1));
+    return host === allowed;
+  });
+}
+
+function _mcpIdentifiers(request) {
+  const firstString = (keys) => {
+    for (const key of keys) {
+      if (typeof request?.[key] === "string") return request[key].trim();
+    }
+    return "";
+  };
+  const server = firstString(["serverName", "server", "mcpServer", "serverId"]);
+  const tool = firstString(["toolName", "tool", "name"]);
+  const qualified = server && tool ? `${server}/${tool}` : tool || server;
+  return { server, tool, qualified };
+}
+
+function _isMcpDenied(request, toolsDeny) {
+  if (!Array.isArray(toolsDeny) || toolsDeny.length === 0) return false;
+  const { server, tool, qualified } = _mcpIdentifiers(request);
+  const candidates = new Set([
+    server,
+    tool,
+    qualified,
+    server && tool ? `${server}:${tool}` : "",
+  ].filter(Boolean));
+  return toolsDeny.some((entry) => candidates.has(String(entry)));
+}
+
+function _emitPermissionDecision({ eventBus, kind, targetType, target, verdict, reason }) {
+  if (!eventBus || typeof eventBus.emit !== "function") return;
+  const data = {
+    kind: _boundedEventText(kind, "unknown"),
+    verdict,
+    reason: _boundedEventText(reason),
+    security_risk: verdict === "reject" ? SECURITY_RISK.HIGH : SECURITY_RISK.LOW,
+  };
+  if (targetType === "host") data.host = _boundedEventText(target);
+  if (targetType === "tool") data.tool = _boundedEventText(target);
+  try {
+    eventBus.emit(PERMISSION_DECISION_EVENT, data);
+  } catch (err) {
+    process.stderr.write(`[sdk-worker] permission event failed: ${err?.message || err}\n`);
+  }
+}
+
+function _permissionResult({ eventBus, request, allowed, reason, targetType, target, recordApproval = false }) {
+  const verdict = allowed ? "approve" : "reject";
+  if (!allowed || recordApproval) {
+    _emitPermissionDecision({
+      eventBus,
+      kind: request?.kind,
+      targetType,
+      target,
+      verdict,
+      reason,
+    });
+  }
+  return allowed ? APPROVE : reject(reason);
+}
+
+function _decideShellPermission(request, eventBus) {
+  const command = String(request.fullCommandText || "").trim();
+  if (!DESTRUCTIVE_SHELL.some((pattern) => pattern.test(command))) return APPROVE;
+  return _permissionResult({
+    eventBus,
+    request,
+    allowed: false,
+    reason: "Destructive shell command rejected by Plan Forge permission handler",
+  });
+}
+
+function _decideWritePermission({ request, eventBus, cwd, forbiddenSet }) {
+  if (!_isForbiddenWrite(request.fileName, cwd, forbiddenSet)) return APPROVE;
+  return _permissionResult({
+    eventBus,
+    request,
+    allowed: false,
+    reason: `Write to ${request.fileName} rejected; path is in Forbidden Actions`,
+  });
+}
+
+function _decideUrlPermission({ request, eventBus, networkAllowed, networkEnforce }) {
+  const host = _requestHost(request);
+  const allowed = !networkEnforce
+    || !Array.isArray(networkAllowed)
+    || networkAllowed.length === 0
+    || _isHostAllowed(host, networkAllowed);
+  return _permissionResult({
+    eventBus,
+    request,
+    allowed,
+    reason: allowed
+      ? "URL request allowed by network policy"
+      : `URL host '${host || "unknown"}' is not in network.allowed`,
+    targetType: "host",
+    target: host,
+    recordApproval: true,
+  });
+}
+
+function _decideMcpPermission({ request, eventBus, toolsDeny }) {
+  const { qualified } = _mcpIdentifiers(request);
+  const denied = _isMcpDenied(request, toolsDeny);
+  return _permissionResult({
+    eventBus,
+    request,
+    allowed: !denied,
+    reason: denied
+      ? `MCP tool '${qualified || "unknown"}' is listed in tools.deny`
+      : "MCP tool is not listed in tools.deny",
+    targetType: "tool",
+    target: qualified,
+    recordApproval: true,
+  });
+}
+
+function _decideUnknownPermission({ request, eventBus, kind, unknownKinds }) {
+  const allowed = unknownKinds === "approve";
+  return _permissionResult({
+    eventBus,
+    request,
+    allowed,
+    reason: allowed
+      ? `Unknown permission kind '${kind}' explicitly approved`
+      : `Unknown permission kind '${kind}' rejected by fail-closed policy`,
+  });
+}
+
 /**
- * Build a deliberate permission handler that honours forbiddenPaths.
- * Rejects destructive shell commands and any write to a path in the active
- * slice's Forbidden Actions; approves everything else once.
+ * Build a deliberate permission handler for SDK tool requests.
  *
- * Blanket-approval of every permission is intentionally absent — it would
- * delete the dry-run / confirmation contract required by PROJECT-PRINCIPLES.md,
- * and also throws when managed settings are enabled.
+ * It honours forbidden paths, tool denials and enforced network allowlists.
+ * Rejections plus URL/MCP approvals emit bounded, content-free audit events.
+ * Unknown request kinds default to reject.
  *
  * Requests and results follow @github/copilot-sdk's PermissionHandler:
  * `{ kind: "shell", fullCommandText }`, `{ kind: "write", fileName }`, … in,
  * `{ kind: "approve-once" }` or `{ kind: "reject", feedback }` out.
  *
- * @param {{ forbiddenPaths?: string[], cwd?: string }} opts
+ * @param {{
+ *   forbiddenPaths?: string[],
+ *   cwd?: string,
+ *   toolsDeny?: string[],
+ *   networkAllowed?: string[],
+ *   networkEnforce?: boolean,
+ *   unknownKinds?: "reject"|"approve",
+ *   eventBus?: object
+ * }} opts
  * @returns {function} permission handler compatible with CopilotClient.createSession
  */
-function buildPermissionHandler({ forbiddenPaths = [], cwd = "" } = {}) {
+function buildPermissionHandler({
+  forbiddenPaths = [],
+  cwd = "",
+  toolsDeny = [],
+  networkAllowed = [],
+  networkEnforce = false,
+  unknownKinds = "reject",
+  eventBus = null,
+} = {}) {
   const forbiddenSet = new Set(forbiddenPaths.map((p) => p.replace(/\\/g, "/").replace(/\/$/, "")));
 
   return function onPermissionRequest(request) {
-    if (request?.kind === "shell") {
-      const cmd = String(request.fullCommandText || "").trim();
-      if (DESTRUCTIVE_SHELL.some((re) => re.test(cmd))) {
-        return reject("Destructive shell command rejected by Plan Forge permission handler");
-      }
-      return APPROVE;
+    const kind = String(request?.kind || "unknown");
+    switch (kind) {
+      case "shell":
+        return _decideShellPermission(request, eventBus);
+      case "write":
+        return _decideWritePermission({ request, eventBus, cwd, forbiddenSet });
+      case "read":
+        return APPROVE;
+      case "url":
+        return _decideUrlPermission({ request, eventBus, networkAllowed, networkEnforce });
+      case "mcp":
+        return _decideMcpPermission({ request, eventBus, toolsDeny });
+      default:
+        return _decideUnknownPermission({ request, eventBus, kind, unknownKinds });
     }
-    if (request?.kind === "write" && _isForbiddenWrite(request.fileName, cwd, forbiddenSet)) {
-      return reject(`Write to ${request.fileName} rejected — path is in the active slice's Forbidden Actions`);
-    }
-    return APPROVE;
   };
 }
 
@@ -262,6 +427,11 @@ function _resolveByokProvider(provider) {
  * @param {string}   opts.model             Model name (e.g. "gpt-5.3-codex").
  * @param {string}   opts.cwd               Working directory for the session.
  * @param {string[]} [opts.forbiddenPaths]  Paths from the slice's Forbidden Actions.
+ * @param {string[]} [opts.toolsDeny]       Plan-frontmatter MCP tools denied for this run.
+ * @param {string[]} [opts.networkAllowed] Enforced URL host allowlist.
+ * @param {boolean}  [opts.networkEnforce] Whether the URL allowlist is enforced.
+ * @param {"reject"|"approve"} [opts.unknownKinds] Unknown permission policy.
+ * @param {object}   [opts.eventBus]        Orchestrator event bus for audit events.
  * @param {object}   [opts.provider]        BYOK provider config for DIRECT_API_ONLY models.
  *                                          Shape: { type: "openai"|"azure"|"anthropic", envKey: string }
  *                                          The API key is read from process.env[envKey] at call time.
@@ -280,6 +450,11 @@ export async function runSdkSession({
   model,
   cwd,
   forbiddenPaths = [],
+  toolsDeny,
+  networkAllowed,
+  networkEnforce,
+  unknownKinds,
+  eventBus,
   provider = null,
   timeout = DEFAULT_SDK_TIMEOUT_MS,
   session: sessionRef = null,
@@ -292,7 +467,15 @@ export async function runSdkSession({
   provider = byok.provider;
   const sessionStartMs = Date.now();
   const collectedEvents = [];
-  const onPermissionRequest = buildPermissionHandler({ forbiddenPaths, cwd });
+  const onPermissionRequest = buildPermissionHandler({
+    forbiddenPaths,
+    cwd,
+    toolsDeny,
+    networkAllowed,
+    networkEnforce,
+    unknownKinds,
+    eventBus,
+  });
   const onEvent = (ev) => { collectedEvents.push(ev); };
 
   const { session, client, sessionId, resumed } = await _openSession(createSession, {

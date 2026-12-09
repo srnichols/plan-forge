@@ -10,15 +10,23 @@ set -euo pipefail
 INPUT=$(cat)
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo ".")"
 
-# Extract tool name and file path from input (whitespace around ":" is allowed)
-TOOL_NAME=$(printf '%s' "$INPUT" | grep -o '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 \
-    | sed -e 's/^"tool_name"[[:space:]]*:[[:space:]]*"//' -e 's/"$//' || true)
-FILE_PATH=$(printf '%s' "$INPUT" | grep -o '"filePath"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 \
-    | sed -e 's/^"filePath"[[:space:]]*:[[:space:]]*"//' -e 's/"$//' || true)
+if [[ ! "$INPUT" =~ ^[[:space:]]*\{ ]] || [[ ! "$INPUT" =~ \}[[:space:]]*$ ]]; then
+    echo "Plan Forge hook: malformed JSON input; allowing tool call" >&2
+    echo "{}"
+    exit 0
+fi
+
+# Unescape quotes around properties embedded in JSON-string arguments. Raw
+# patch newlines are decoded separately below.
+DECODED_INPUT=$(printf '%s' "$INPUT" | sed 's/\\"/"/g')
+
+# Extract exact tool-name keys from both the Local/VS Code and Copilot shapes.
+TOOL_NAME=$(printf '%s' "$DECODED_INPUT" | grep -oE '"(toolName|tool_name)"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 \
+    | sed -E 's/^"[^"]+"[[:space:]]*:[[:space:]]*"//; s/"$//' || true)
 
 # Only check file-editing tools
 case "$TOOL_NAME" in
-    editFiles|create_file|replace_string_in_file|insert_edit_into_file|multi_replace_string_in_file)
+    editFiles|create_file|replace_string_in_file|insert_edit_into_file|multi_replace_string_in_file|edit|create|str_replace_editor|apply_patch|Edit|Write)
         ;;
     *)
         echo "{}"
@@ -26,13 +34,29 @@ case "$TOOL_NAME" in
         ;;
 esac
 
+# Path-valued properties can occur directly or inside a JSON-string argument.
+# Raw patches carry paths in apply_patch / unified-diff headers instead.
+JSON_PATHS=$(printf '%s' "$DECODED_INPUT" \
+    | grep -oE '"(filePath|file_path|path|file|filename|target_file)"[[:space:]]*:[[:space:]]*"[^"]*"' \
+    | sed -E 's/^"[^"]+"[[:space:]]*:[[:space:]]*"//; s/"$//' || true)
+DECODED_PATCHES="${DECODED_INPUT//\\n/$'\n'}"
+DECODED_PATCHES="${DECODED_PATCHES//\\r/}"
+PATCH_PATHS=$(printf '%s\n' "$DECODED_PATCHES" | sed -nE \
+    -e 's/^[[:space:]]*\*{3} (Add File|Update File|Delete File|Move to):[[:space:]]*(.*)[[:space:]]*$/\2/p' \
+    -e 's/^[[:space:]]*\+\+\+ b\/(.*)[[:space:]]*$/\1/p')
+FILE_PATHS=$(printf '%s\n%s\n' "$JSON_PATHS" "$PATCH_PATHS" | sed '/^[[:space:]]*$/d')
+CWD=$(printf '%s' "$DECODED_INPUT" | grep -oE '"cwd"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 \
+    | sed -E 's/^"cwd"[[:space:]]*:[[:space:]]*"//; s/"$//' || true)
+
 # If no file path detected, allow
-if [[ -z "$FILE_PATH" ]]; then
+if [[ -z "$FILE_PATHS" ]]; then
     echo "{}"
     exit 0
 fi
 
 REPO_PREFIX="${REPO_ROOT%/}/"
+CWD_NORMALIZED="${CWD//\\\\//}"
+CWD_NORMALIZED="${CWD_NORMALIZED//\\//}"
 
 # Print "in-progress" or "ready" when the plan's FIRST status line starts with
 # In Progress, or with HARDENED / Ready for execution; nothing otherwise.
@@ -116,28 +140,33 @@ FORBIDDEN_REGEXES=$(printf '%s\n' "$FORBIDDEN_HINTS" | sed -E \
     -e 's/\*/.*/g' \
     -e 's#^[A-Za-z0-9_-]+$#(^|/)&($|/)#')
 
-# Match the repo-relative path: JSON-escaped Windows separators become "/",
-# and the repository root is stripped so a hint cannot match a parent folder.
-NORMALIZED_PATH="${FILE_PATH//\\\\//}"
-NORMALIZED_PATH="${NORMALIZED_PATH//\\//}"
-shopt -s nocasematch
-if [[ "$NORMALIZED_PATH" == "$REPO_PREFIX"* ]]; then
-    NORMALIZED_PATH="${NORMALIZED_PATH:${#REPO_PREFIX}}"
-fi
-
 json_escape() {
     printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
-while IFS= read -r forbidden && IFS= read -r pattern <&3; do
-    if [[ "$NORMALIZED_PATH" =~ $pattern ]]; then
-        # FILE_PATH is still JSON-escaped from the payload; the hint and plan path are not.
-        HINT_JSON="$(json_escape "$forbidden")"
-        PLAN_JSON="$(json_escape "${ACTIVE_PLAN#"$REPO_PREFIX"}")"
-        echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"BLOCKED: '$FILE_PATH' matches Forbidden Action '$HINT_JSON' in the active plan ($PLAN_JSON). Modifying this path is not allowed.\"}}"
-        exit 0
+while IFS= read -r file_path; do
+    [[ -n "$file_path" ]] || continue
+    normalized_path="${file_path//\\\\//}"
+    normalized_path="${normalized_path//\\//}"
+    if [[ -n "$CWD_NORMALIZED" && "$normalized_path" != /* && ! "$normalized_path" =~ ^[A-Za-z]:/ ]]; then
+        normalized_path="${CWD_NORMALIZED%/}/$normalized_path"
     fi
-done <<< "$FORBIDDEN_HINTS" 3<<< "$FORBIDDEN_REGEXES"
+    shopt -s nocasematch
+    if [[ "$normalized_path" == "$REPO_PREFIX"* ]]; then
+        normalized_path="${normalized_path:${#REPO_PREFIX}}"
+    fi
+
+    while IFS= read -r forbidden && IFS= read -r pattern <&3; do
+        if [[ "$normalized_path" =~ $pattern ]]; then
+            HINT_JSON="$(json_escape "$forbidden")"
+            PLAN_JSON="$(json_escape "${ACTIVE_PLAN#"$REPO_PREFIX"}")"
+            REASON="BLOCKED: '$normalized_path' matches Forbidden Action '$HINT_JSON' in the active plan ($PLAN_JSON). Modifying this path is not allowed."
+            REASON_JSON="$(json_escape "$REASON")"
+            echo "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"$REASON_JSON\",\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"$REASON_JSON\"}}"
+            exit 0
+        fi
+    done <<< "$FORBIDDEN_HINTS" 3<<< "$FORBIDDEN_REGEXES"
+done <<< "$FILE_PATHS"
 
 # No forbidden path matched — allow
 echo "{}"

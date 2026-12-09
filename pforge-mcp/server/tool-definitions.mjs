@@ -1,6 +1,7 @@
 // ─── Tool Definitions ─────────────────────────────────────────────────
-// Pure data: MCP tool schemas (name, description, inputSchema)
-// Only imports: model-default constants and enums, so descriptions and enums cannot drift from runtime values.
+// Pure data: MCP tool schemas (name, description, inputSchema, annotations)
+// Imports shared constants and capability metadata so schemas and annotations cannot drift from runtime values.
+import { buildToolAnnotations } from "../capabilities/tool-metadata.mjs";
 import { DEFAULT_ESTIMATE_MODEL, DEFAULT_WATCHER_MODEL } from "../orchestrator/constants.mjs";
 import { ANALYZE_MODES, MEMORY_ORIGINS, MEMORY_TAG_RULES, MEMORY_VISIBILITY } from "../enums.mjs";
 
@@ -227,7 +228,7 @@ export const TOOLS = [
   },
   {
     name: "forge_plan_status",
-    description: "Get the status of the latest plan execution run. Shows per-slice results, token usage, duration, and overall status from .forge/runs/.",
+    description: "Get the status of the latest plan execution run. Shows per-slice results, token usage, duration, overall status, and a bounded routing summary { source, chosen } from .forge/runs/.",
     inputSchema: {
       type: "object",
       properties: {
@@ -238,11 +239,12 @@ export const TOOLS = [
   },
   {
     name: "forge_cost_report",
-    description: "Cost tracking report — shows total spend, per-model breakdown, and monthly aggregation from .forge/cost-history.json. Includes token counts, run history, Copilot AI-credit token pricing for gh-copilot, and forge_model_stats (success rate per model from model-performance.json).",
+    description: "Cost tracking report — shows total spend, per-model breakdown, monthly aggregation, and a bounded outcome scorecard from recent run slice artifacts. The scorecard reports acceptance, first-pass rate, retry rate, gate failures, cost per accepted slice, and median duration. Includes token counts, run history, Copilot AI-credit pricing, and forge_model_stats.",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string", description: "Project directory (default: current)" },
+        runs: { type: "number", minimum: 1, maximum: 100, description: "Recent run directories to include in the scorecard (default: 20)" },
       },
     },
   },
@@ -1592,4 +1594,7 @@ export const TOOLS = [
       },
     },
   },
-];
+].map((tool) => ({
+  ...tool,
+  annotations: buildToolAnnotations(tool),
+}));

@@ -15,6 +15,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { createCopilotSdkClient } from "./copilot-sdk-adapter.mjs";
 import { buildSdkClientInfo } from "./sdk-worker.mjs";
 import { isUnavailableToUser } from "../copilot-models.mjs";
 import { MS_PER_HOUR } from "../time-units.mjs";
@@ -43,8 +44,7 @@ export function normalizeModelInfo(info) {
 }
 
 async function defaultListModels() {
-  const { CopilotClient } = await import("@github/copilot-sdk");
-  const client = new CopilotClient({ useLoggedInUser: true, clientInfo: buildSdkClientInfo() });
+  const client = await createCopilotSdkClient({ clientInfo: buildSdkClientInfo() });
   try {
     await client.start();
     return await client.listModels();

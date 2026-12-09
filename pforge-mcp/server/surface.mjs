@@ -10,7 +10,12 @@ import { MCP_ONLY_TOOLS } from "./tool-handlers.mjs";
  */
 export function buildServerSurface() {
   const tools = TOOLS
-    .map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }))
+    .map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+      annotations: t.annotations,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const restRoutes = REST_ROUTES

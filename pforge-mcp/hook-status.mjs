@@ -4,10 +4,10 @@
  *   node hook-status.mjs --project <dir>
  *
  * Prints one "Hook|sources" line per hook in HOOK_PASCAL order. Sources are a
- * comma-separated subset of "file" (a file under .github/hooks whose name
- * contains the hook), ".forge.json" (hooks.<camelCase>) and
- * "hooks/plan-forge.json" (hooks.<PascalCase>); a missing hook has none. A
- * false or null entry counts as absent. Both shells call this, so the check
+ * comma-separated subset of "file", ".forge.json" and
+ * "hooks/plan-forge.json"; the latter accepts PascalCase and camelCase event
+ * keys. `preCommitHookStatus` reports the dedicated chain file separately.
+ * A false or null entry counts as absent. Both shells call this, so the check
  * needs no jq and cannot drift between them.
  *
  * @module hook-status
@@ -46,9 +46,26 @@ export function hookStatus(projectRoot) {
     const sources = [];
     if (stems.some((s) => s.toLowerCase().includes(hook.toLowerCase()))) sources.push("file");
     if (present(forgeHooks[HOOK_NAMES[hook]])) sources.push(".forge.json");
-    if (present(jsonHooks[hook])) sources.push("hooks/plan-forge.json");
+    if (present(jsonHooks[hook]) || present(jsonHooks[HOOK_NAMES[hook]])) {
+      sources.push("hooks/plan-forge.json");
+    }
     return { hook, sources };
   });
+}
+
+/** @returns {{ hook: "PreCommit", sources: string[] }} */
+export function preCommitHookStatus(projectRoot) {
+  const hooksDir = join(projectRoot, ".github", "hooks");
+  const dedicated = readJson(join(hooksDir, "plan-forge", "precommit.json"));
+  const legacy = readJson(join(hooksDir, "plan-forge.json"));
+  const sources = [];
+  if (Array.isArray(dedicated?.chain) && dedicated.chain.length > 0) {
+    sources.push("hooks/plan-forge/precommit.json");
+  }
+  if (Array.isArray(legacy?.hooks?.preCommit?.chain) && legacy.hooks.preCommit.chain.length > 0) {
+    sources.push("hooks/plan-forge.json");
+  }
+  return { hook: "PreCommit", sources };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

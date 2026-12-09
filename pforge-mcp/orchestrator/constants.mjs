@@ -173,6 +173,9 @@ export function isGatePrefixAllowed(cmdToken) {
 // without tool-call / filesystem access. They are valid for reviewer,
 // analysis, quorum-dry-run, and image roles — NOT for code-writing.
 export const API_ALLOWED_ROLES = new Set(["reviewer", "quorum-dry-run", "analysis", "image"]);
+export const LOCAL_API_ALLOWED_ROLES = new Set(
+  [...API_ALLOWED_ROLES].filter((role) => role !== "image")
+);
 
 /**
  * Phase-26 Slice 7 (C4 / D8): a gate suggestion auto-injects into enforce-mode

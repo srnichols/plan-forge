@@ -1,0 +1,15 @@
+{
+  "name": "camelCase JSON-string arguments",
+  "payload": {
+    "cwd": "{{CWD}}",
+    "toolName": "str_replace_editor",
+    "toolArgs": "{\"filename\":\"secret.txt\",\"old_str\":\"old\",\"new_str\":\"new\"}"
+  },
+  "expected": {
+    "toolName": "str_replace_editor",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

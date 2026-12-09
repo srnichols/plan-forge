@@ -1,126 +1,104 @@
 # Exporting Plan Forge Telemetry to Azure Application Insights
 
-> **Applies to**: Plan Forge v2.90.12-dev+  
+> **Applies to**: Plan Forge v3.35.x, reconciled with the code on 2026-11-21
 > **Source**: Phase-FOUNDRY-PROVIDER (enterprise-fleet-readiness.md §11.5.C) + Phase-OTEL-AUDIT-EXPORT
 
-Plan Forge emits OpenTelemetry spans and metrics via its OTel exporter (see [`otel-schema.md`](otel-schema.md)). This guide shows how to route that telemetry to your Azure AI Foundry project's attached Application Insights resource using the OTLP/HTTP endpoint that App Insights exposes.
+Plan Forge emits OpenTelemetry spans through the OpenTelemetry Node SDK when tracing is enabled (see [`otel-schema.md`](otel-schema.md) for exactly what is emitted). This guide shows how to route those spans to the Application Insights resource attached to your Microsoft Foundry project.
 
-No new code is required — the OTel exporter already supports any OTLP endpoint. App Insights is a configuration example.
+Exporting needs no Plan Forge code change: Plan Forge sends standard OTLP to whatever `OTEL_EXPORTER_OTLP_ENDPOINT` names. Azure Monitor ingests OTLP natively, and the documented path is an OpenTelemetry Collector between Plan Forge and Azure Monitor. Foundry's agent views need more than export; see [Seeing Plan Forge in Foundry](#seeing-plan-forge-in-foundry).
 
 ---
 
 ## Architecture
 
 ```
-Plan Forge (OTel SDK)
-  └─► OTLP/HTTP exporter
-        └─► Azure Monitor OpenTelemetry Distro endpoint
-              └─► Application Insights resource
-                    └─► Azure AI Foundry Monitoring panel
+Plan Forge (OpenTelemetry Node SDK, OTLP/HTTP)
+  └─► OpenTelemetry Collector (0.132.0+, Azure Authentication extension)
+        └─► Azure Monitor OTLP ingestion (Data Collection Endpoint + Rule)
+              └─► Application Insights resource (OTLP support: On)
 ```
 
 ---
 
 ## Prerequisites
 
-- Plan Forge with OTel enabled (`PFORGE_OTEL=true`)
-- An Application Insights resource in the same subscription as your Azure AI Foundry project
-- The App Insights **Connection String** (from the portal → Overview → Connection String)
+- The OpenTelemetry packages installed in the project that runs Plan Forge, and `OTEL_EXPORTER_OTLP_ENDPOINT` set — see [Install the OTel packages](otel-schema.md#install-the-otel-packages). Plan Forge does not read a `PFORGE_OTEL` variable.
+- An Application Insights resource created with **OTLP support** set to **On** (or the manual Data Collection Endpoint and Rule route), in the same subscription as your Foundry project if you want it attached to that project.
+- An OpenTelemetry Collector, version 0.132.0 or later, with the Azure Authentication extension.
 
 ---
 
 ## Configuration
 
-### Option 1 — OTLP/HTTP via Azure Monitor OTLP Endpoint (recommended)
+### Option 1 — OpenTelemetry Collector to Azure Monitor native OTLP ingestion (documented route)
 
-App Insights provides an OTLP/HTTP ingestion endpoint on the same connection string. Set:
-
-```bash
-export PFORGE_OTEL=true
-export OTEL_EXPORTER_OTLP_ENDPOINT="https://eastus-3.in.applicationinsights.azure.com/v2.1/track"
-export OTEL_EXPORTER_OTLP_HEADERS="x-ms-appinsights-key=<your-instrumentation-key>"
-```
-
-> Replace `eastus-3` with your App Insights region and `<your-instrumentation-key>` with the instrumentation key from the Connection String (the `InstrumentationKey=...` segment).
-
-### Option 2 — Azure Monitor OpenTelemetry Distro (Node.js)
-
-If you're running Plan Forge in a Node.js environment with the `@azure/monitor-opentelemetry` package available:
+1. In the Azure portal create an Application Insights resource with **OTLP support** set to **On**. On its **Overview** page, copy the **OTLP Connection Info**: the Data Collection Rule ID and the endpoint URLs.
+2. Configure the Collector as described in Microsoft's [Ingest OTLP data into Azure Monitor with the OpenTelemetry Collector](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion) (updated 2026-11-10): an OTLP receiver, the Azure Authentication extension, and an exporter that targets the traces endpoint from step 1. Authentication is Microsoft Entra, not an instrumentation key.
+3. Point Plan Forge at the Collector's OTLP receiver and surface export errors:
 
 ```bash
-npm install @azure/monitor-opentelemetry
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4318"
+export OTEL_LOG_LEVEL=error
 ```
 
-Set the connection string:
+### Option 2 — Azure Monitor OpenTelemetry Distro (not wired in Plan Forge)
 
-```bash
-export APPLICATIONINSIGHTS_CONNECTION_STRING="InstrumentationKey=<key>;IngestionEndpoint=https://eastus-3.in.applicationinsights.azure.com/;..."
-export PFORGE_OTEL=true
-```
+The `@azure/monitor-opentelemetry` package configures its own exporter from inside the application process. `otel-init.mjs` starts the stock OpenTelemetry Node SDK and does not call the distro, so this is not an environment-variable setting. Use Option 1.
 
-The Azure Monitor distro auto-discovers the connection string from the env var and configures the OTLP pipeline.
+> **Retired route.** Earlier versions of this guide set `OTEL_EXPORTER_OTLP_ENDPOINT` to `https://<region>.in.applicationinsights.azure.com/v2.1/track` with an `x-ms-appinsights-key` header, and enabled tracing with `PFORGE_OTEL=true`. The `/v2.1/track` URL is the Application Insights track endpoint, which takes Application Insights telemetry envelopes rather than OTLP, and the code never read `PFORGE_OTEL`. Neither worked.
 
 ---
 
 ## What Plan Forge Sends
 
-All five span types defined in [`otel-schema.md`](otel-schema.md) flow through to App Insights:
+Plan Forge emits a parented tree of `invoke_workflow`, `invoke_agent slice-N`,
+chat, gate and `execute_tool` spans plus the `gen_ai.client.*` metrics.
+[`otel-schema.md`](otel-schema.md) lists every attribute and the remaining
+optional gaps. Prompt and completion text are never exported.
 
-| App Insights Table | Plan Forge Span |
-|---|---|
-| `dependencies` | `gen_ai.chat` (LLM API calls) |
-| `dependencies` | `execute_tool`, `invoke_agent`, `invoke_workflow` |
-| `customEvents` | `pforge.gate` (gate pass/fail) |
-| `performanceCounters` | `gen_ai.client.token.usage` histogram |
-
-### Querying in App Insights
+Where the spans land, and how their attributes are exposed, depends on your ingestion route, so the query below is illustrative. Adjust the table and column names to what your resource shows.
 
 ```kql
-// LLM call count by model (last 24h)
+// Gate outcomes (illustrative)
 dependencies
 | where timestamp > ago(24h)
-| where name == "gen_ai.chat"
-| summarize count() by tostring(customDimensions["gen_ai.request.model"])
-| render barchart
-
-// Gate failures
-customEvents
-| where name == "pforge.gate"
-| where customDimensions["pforge.gate.status"] == "failed"
-| project timestamp, gate=customDimensions["pforge.gate.id"], plan=customDimensions["pforge.run.plan"]
+| where name startswith "run_gate"
+| project timestamp, name,
+          passed = tostring(customDimensions["pforge.gate.passed"]),
+          run = tostring(customDimensions["pforge.run.id"])
 ```
 
 ---
 
 ## Multi-Agent OTel Semantic Conventions
 
-Microsoft (Azure AI Foundry) and Cisco Outshift are developing joint OTel semantic conventions for multi-agent systems, including:
-
-- `execute_task` — agent task execution span
-- `agent_to_agent_interaction` — handoff between agents
-
-Plan Forge's existing `invoke_agent` and `invoke_workflow` span types align with this emerging convention. When the spec stabilizes, Plan Forge will emit both the existing `pforge.*` names and the new `execute_task` / `agent_to_agent_interaction` names in parallel for a deprecation window.
+Plan Forge's `invoke_agent`, `invoke_workflow`, chat and `execute_tool` spans
+carry the corresponding `gen_ai.operation.name` attributes. Plan Forge does
+not emit the separate multi-agent `execute_task` or `agent_to_agent_interaction`
+operations.
 
 ---
 
 ## Content Capture (PII Warning)
 
-Plan Forge supports opt-in prompt/response capture via `pforge.telemetry.captureContent: true` in `.forge.json`. **Do not enable this when exporting to App Insights in production** — prompt text may contain PII, customer data, or credentials. App Insights retains data for up to 90 days by default.
-
-See the `pforge.telemetry.captureContent` section in [`otel-schema.md`](otel-schema.md) for full details.
+Plan Forge does not attach prompt or response text to spans, and it does not read a `telemetry.captureContent` setting, so there is nothing to disable before exporting to App Insights. If prompt capture is added, it must stay off by default: prompt text can contain PII, customer data or credentials, and App Insights retains data for up to 90 days by default.
 
 ---
 
-## Foundry Monitoring Panel
+## Seeing Plan Forge in Foundry
 
-Once telemetry flows into the App Insights resource attached to your Foundry project, the **Foundry Monitoring** panel auto-populates with:
+Exporting spans to the Application Insights resource attached to a Foundry project does not populate Foundry's agent trace view or trace evaluation by itself. Without a registration the traces still reach Application Insights but do not appear in the Foundry agent trace view. Microsoft's guidance for an agent that runs outside Foundry ([Register external agents for observability and evaluation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/register-external-agent)) is to:
 
-- LLM call rates and latency by model
-- Token usage trends
-- Cost attribution (via `pforge.cost.usd` attribute — note: no `gen_ai.cost` attribute exists in the current OTel spec)
-- Gate outcome timeline
+1. connect an Application Insights resource to the Foundry project;
+2. register the agent as an external agent, a record in the project that links incoming traces to the Foundry agent experience, with an `otel_agent_id`;
+3. emit a top-level `invoke_agent` span, with `gen_ai.operation.name` set to `invoke_agent`, whose `gen_ai.agent.id` equals that ID.
 
-No additional configuration is needed in the Foundry portal.
+Plan Forge now emits `gen_ai.agent.id`, `gen_ai.operation.name` and
+`gen_ai.conversation.id`. Set `.forge.json#telemetry.agentId` if the default
+`plan-forge/<projectName>` is not suitable, then register exactly the same value
+as the external agent's `otel_agent_id`. Registration remains optional and
+changes nothing for users who do not enable it. Message attributes are still
+omitted because Plan Forge does not export prompt or completion content.
 
 ---
 

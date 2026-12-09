@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { emitToolSpan } from "../telemetry.mjs";
+import { emitToolSpan, getActiveTelemetryContext } from "../telemetry.mjs";
 import { withAuth } from "../auth/middleware.mjs";
 import { PROJECT_DIR } from "./state.mjs";
 import { executeTool } from "./tool-handlers/core.mjs";
@@ -151,7 +151,12 @@ function _wrapWithToolSpan(handler) {
       isError = true;
       throw err;
     } finally {
-      emitToolSpan({ toolName: name, durationMs: Date.now() - t0, isError });
+      emitToolSpan({
+        toolName: name,
+        durationMs: Date.now() - t0,
+        isError,
+        ...getActiveTelemetryContext(),
+      });
     }
   };
 }

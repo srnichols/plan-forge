@@ -1,0 +1,19 @@
+{
+  "name": "VS Code compatible object input",
+  "payload": {
+    "hook_event_name": "PreToolUse",
+    "cwd": "{{CWD}}",
+    "tool_name": "create",
+    "tool_input": {
+      "file": "secret.txt",
+      "content": "fixture"
+    }
+  },
+  "expected": {
+    "toolName": "create",
+    "filePaths": [
+      "secret.txt"
+    ],
+    "decision": "deny"
+  }
+}

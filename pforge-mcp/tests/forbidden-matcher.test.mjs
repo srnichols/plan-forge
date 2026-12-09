@@ -39,6 +39,18 @@ describe("EDIT_TOOLS", () => {
     expect(EDIT_TOOLS.has("multi_replace_string_in_file")).toBe(true);
   });
 
+  for (const tool of ["edit", "create", "str_replace_editor", "apply_patch", "Edit", "Write"]) {
+    it(`contains Copilot edit tool ${tool}`, () => {
+      expect(EDIT_TOOLS.has(tool)).toBe(true);
+    });
+  }
+
+  for (const tool of ["Read", "Grep", "Glob", "view", "glob"]) {
+    it(`does not contain read-only tool ${tool}`, () => {
+      expect(EDIT_TOOLS.has(tool)).toBe(false);
+    });
+  }
+
   it("does not contain read_file", () => {
     expect(EDIT_TOOLS.has("read_file")).toBe(false);
   });
@@ -53,15 +65,19 @@ describe("EDIT_TOOLS", () => {
 describe("parseForbiddenRequest", () => {
   it("extracts tool_name and filePath from valid JSON", () => {
     const input = JSON.stringify({ tool_name: "editFiles", filePath: "src/foo.ts" });
-    expect(parseForbiddenRequest(input)).toEqual({ toolName: "editFiles", filePath: "src/foo.ts" });
+    expect(parseForbiddenRequest(input)).toEqual({
+      toolName: "editFiles",
+      filePath: "src/foo.ts",
+      filePaths: ["src/foo.ts"],
+    });
   });
 
   it("returns empty strings for invalid JSON", () => {
-    expect(parseForbiddenRequest("not-json")).toEqual({ toolName: "", filePath: "" });
+    expect(parseForbiddenRequest("not-json")).toEqual({ toolName: "", filePath: "", filePaths: [] });
   });
 
   it("returns empty strings when fields are absent", () => {
-    expect(parseForbiddenRequest("{}")).toEqual({ toolName: "", filePath: "" });
+    expect(parseForbiddenRequest("{}")).toEqual({ toolName: "", filePath: "", filePaths: [] });
   });
 
   it("coerces numeric tool_name to string", () => {
@@ -77,7 +93,66 @@ describe("parseForbiddenRequest", () => {
   });
 
   it("handles empty string input", () => {
-    expect(parseForbiddenRequest("")).toEqual({ toolName: "", filePath: "" });
+    expect(parseForbiddenRequest("")).toEqual({ toolName: "", filePath: "", filePaths: [] });
+  });
+
+  it("extracts every path from a raw multi-file patch", () => {
+    const input = JSON.stringify({
+      cwd: "E:\\repo",
+      toolName: "apply_patch",
+      toolArgs: "*** Begin Patch\n*** Add File: allowed.txt\n*** Add File: secret.txt\n*** End Patch",
+    });
+    const parsed = parseForbiddenRequest(input);
+    expect(parsed.filePaths).toEqual([
+      "E:\\repo\\allowed.txt",
+      "E:\\repo\\secret.txt",
+    ]);
+  });
+
+  it("extracts paths from JSON-string arguments and tool_input objects", () => {
+    expect(parseForbiddenRequest(JSON.stringify({
+      cwd: "E:\\repo",
+      toolName: "str_replace_editor",
+      toolArgs: JSON.stringify({ target_file: "secret.txt" }),
+    })).filePath).toBe("E:\\repo\\secret.txt");
+
+    expect(parseForbiddenRequest(JSON.stringify({
+      cwd: "E:\\repo",
+      tool_name: "create",
+      tool_input: { file: "other.txt" },
+    })).filePath).toBe("E:\\repo\\other.txt");
+  });
+
+  it.each([
+    "*** Add File: added.txt",
+    "*** Update File: updated.txt",
+    "*** Delete File: deleted.txt",
+    "*** Move to: moved.txt",
+  ])("extracts a path from %s", (header) => {
+    const parsed = parseForbiddenRequest(JSON.stringify({
+      cwd: "E:\\repo",
+      toolName: "apply_patch",
+      toolArgs: `*** Begin Patch\n${header}\n*** End Patch`,
+    }));
+    expect(parsed.filePath).toBe(`E:\\repo\\${header.split(": ")[1]}`);
+  });
+
+  it("extracts a path from a unified-diff b/ header", () => {
+    const parsed = parseForbiddenRequest(JSON.stringify({
+      cwd: "E:\\repo",
+      toolName: "apply_patch",
+      toolArgs: "*** Begin Patch\n--- /dev/null\n+++ b/secret.txt\n@@\n+fixture\n*** End Patch",
+    }));
+    expect(parsed.filePath).toBe("E:\\repo\\secret.txt");
+  });
+
+  it("finds supported path keys recursively in object arguments", () => {
+    const parsed = parseForbiddenRequest(JSON.stringify({
+      cwd: "E:\\repo",
+      tool_name: "edit",
+      tool_input: { options: { nested: { file_path: "secret.txt" } } },
+    }));
+    expect(parsed.filePath).toBe("E:\\repo\\secret.txt");
   });
 });
 
@@ -257,6 +332,13 @@ describe("buildDenyResponse", () => {
 
   it("has hookSpecificOutput", () => {
     expect(deny).toHaveProperty("hookSpecificOutput");
+  });
+
+  it("has top-level Copilot permission fields", () => {
+    expect(deny.permissionDecision).toBe("deny");
+    expect(deny.permissionDecisionReason).toBe(
+      deny.hookSpecificOutput.permissionDecisionReason,
+    );
   });
 
   it("hookEventName is PreToolUse", () => {

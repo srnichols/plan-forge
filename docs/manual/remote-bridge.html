@@ -95,6 +95,9 @@
           <strong>Rate limits are enforced per channel.</strong> Telegram caps at 30 messages/sec, Slack at 1/sec per channel, Discord at 5/5s per channel. The bridge includes a configurable limiter (commits <code>551b850</code>) that queues overflow and drops low-severity events when saturated, never high-severity ones.
         </div>
 
+        <h2 id="security">Security boundary</h2>
+        <p>Inbound approval callbacks must be authenticated by the channel adapter (for example, HMAC verification for Slack and Teams) before an event can resume a run. Generic webhooks require the same protection at your ingress. Keep severity and event-type filters narrow so sensitive event details leave the machine only for the destinations and approvals you intended.</p>
+
         <h2 id="config">Configuration</h2>
         <p>Credentials live in <code>.forge/secrets.json</code> (gitignored). The bridge config itself is in <code>.forge.json</code> under <code>remoteBridge</code>:</p>
 

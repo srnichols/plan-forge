@@ -83,6 +83,73 @@ reached, the tool returns `{ ok: false, error: "FORGE_MASTER_UNAVAILABLE" }`.
 
 ## Event Types
 
+### `permission-decision`
+Emitted by an SDK-backed worker for every rejected permission request and for
+every `url` or `mcp` approval. Payloads contain identifiers only—never prompt
+content, URLs with paths or queries, command text, request bodies, or secrets.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `kind` | string | SDK request kind, such as `url`, `mcp`, `write`, or `shell`. |
+| `host` | string | Hostname only, present for `url`. |
+| `tool` | string | `server/tool` identifier, present for `mcp`. |
+| `verdict` | string | `approve` or `reject`. |
+| `reason` | string | Bounded policy explanation. |
+
+```json
+{
+  "type": "permission-decision",
+  "kind": "mcp",
+  "tool": "memory/search",
+  "verdict": "reject",
+  "reason": "MCP tool 'memory/search' is listed in tools.deny",
+  "security_risk": "high"
+}
+```
+
+### `scope-violation`
+Emitted when `scope.enforce: warn|strict` observes a changed path outside the
+slice's declared scope plus `scope.allowExtra`, and for every forbidden-path hit.
+`off` retains the legacy `slice-scope-escape` event when the entire diff is
+outside scope.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sliceNumber` | string | Slice identifier. |
+| `sliceTitle` | string | Bounded slice title. |
+| `mode` | string | `off`, `warn`, or `strict`. |
+| `outOfScope` | array | Up to 50 normalized changed paths. |
+| `forbiddenHits` | array | Up to 50 forbidden paths that changed. |
+| `reason` | string | `scope-violation`, `scope-escape`, or `forbidden-path`. |
+
+### `routing-decision`
+Emitted once per completed slice attempt set. The payload is bounded to one
+chosen model, at most eight considered candidates, and no more than 1 KiB.
+It never contains prompt content, credentials, request bodies, or raw provider
+rejection messages.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sliceNumber` | string | Slice identifier. |
+| `chosen` | string | Chosen or routed model identifier. |
+| `source` | string | `override`, `plan-tag`, `autoTier`, `escalation`, or `default`. |
+| `considered` | array | Up to eight `{ model, score?, samples?, rejectedBecause? }` rows. |
+| `reason` | string | Bounded, deterministic explanation. |
+
+```json
+{
+  "type": "routing-decision",
+  "sliceNumber": "3",
+  "chosen": "gpt-6-luna",
+  "source": "autoTier",
+  "considered": [
+    { "model": "auto", "score": 0.95, "samples": 12 },
+    { "model": "gpt-6-luna", "rejectedBecause": "higher-cost" }
+  ],
+  "reason": "Auto-tier 'balance' selected the worker model for complexity 5."
+}
+```
+
 ### `connected`
 Sent to client on connection. Includes event history replay.
 
@@ -146,6 +213,29 @@ Emitted when a slice or its validation gate fails.
   "status": "failed",
   "error": "Build failed: ...",
   "failedCommand": "dotnet build"
+}
+```
+
+### `chat-completed`
+Emitted for every worker attempt that returns a model plus reported token
+usage. Token fields that the provider did not report are `null`, never `0`.
+Payloads never contain prompt or completion text.
+
+```json
+{
+  "type": "chat-completed",
+  "model": "gpt-6-luna",
+  "provider": "openai",
+  "inputTokens": 12000,
+  "outputTokens": 1800,
+  "cacheReadTokens": 4000,
+  "cacheCreationInputTokens": 250,
+  "reasoningTokens": 300,
+  "costUsd": 0.042,
+  "durationMs": 18234,
+  "sliceNumber": "3",
+  "sliceId": "3",
+  "runId": "2026-12-07T22-10-00-000Z_Phase-X"
 }
 ```
 

@@ -14,7 +14,7 @@ import { isOpenBrainConfigured } from "../memory.mjs";
 import { TOOL_NAMES } from "../enums.mjs";
 import { DEFAULT_FORGE_MASTER_ROUTER_MODEL } from "../orchestrator/constants.mjs";
 
-import { TOOL_METADATA, WORKFLOWS } from "./tool-metadata.mjs";
+import { buildToolAnnotations, TOOL_METADATA, WORKFLOWS } from "./tool-metadata.mjs";
 import { CLI_SCHEMA, CONFIG_SCHEMA } from "./schemas.mjs";
 import { VERSION, APP_VERSION, SYSTEM_REFERENCE } from "./reference.mjs";
 import { INNER_LOOP_SURFACE } from "./subsystems.mjs";
@@ -189,7 +189,11 @@ function buildCapabilityTools(mcpTools) {
     name,
     description: TOOL_METADATA[name]?.intent?.[0] || name,
   }));
-  return tools.map((tool) => ({ ...tool, ...(TOOL_METADATA[tool.name] || {}) }));
+  return tools.map((tool) => ({
+    ...tool,
+    ...(TOOL_METADATA[tool.name] || {}),
+    annotations: buildToolAnnotations(tool),
+  }));
 }
 
 function readCapabilityInputs(cwd) {
@@ -303,26 +307,30 @@ export function buildCapabilitySurface(mcpTools, options = {}) {
 
 // ─── Forge-Master Capabilities ────────────────────────────────────────
 
+function normalizeForgeMasterConfig(forgeJson) {
+  const block = forgeJson?.forgeMaster ?? {};
+  return {
+    reasoningModel: block.reasoningModel ?? forgeJson?.model?.default ?? null,
+    routerModel: block.routerModel ?? DEFAULT_FORGE_MASTER_ROUTER_MODEL,
+    discoverExtensionTools: block.discoverExtensionTools ?? true,
+    observerEnabled: block.observer?.enabled ?? false,
+  };
+}
+
+function readForgeMasterConfig(cwd) {
+  const configPath = resolve(cwd, ".forge.json");
+  if (!existsSync(configPath)) return {};
+  try {
+    return normalizeForgeMasterConfig(JSON.parse(readFileSync(configPath, "utf-8")));
+  } catch { return {}; }
+}
+
 /**
  * Build the forgeMaster subsystem block for forge_capabilities output.
  * Surfaces config, tools, and allowlist so agents know the subsystem exists.
  */
 function buildForgeMasterCapabilities(cwd) {
-  let config = {};
-  try {
-    const configPath = resolve(cwd, ".forge.json");
-    if (existsSync(configPath)) {
-      const forgeJson = JSON.parse(readFileSync(configPath, "utf-8"));
-      const block = forgeJson?.forgeMaster ?? {};
-      config = {
-        reasoningModel: block.reasoningModel ?? forgeJson?.model?.default ?? null,
-        routerModel: block.routerModel ?? DEFAULT_FORGE_MASTER_ROUTER_MODEL,
-        discoverExtensionTools: block.discoverExtensionTools ?? true,
-          observerEnabled: block.observer?.enabled ?? false,
-        };
-    }
-  } catch { /* fall through to defaults */ }
-
+  const config = readForgeMasterConfig(cwd);
   return {
     description: "Forge-Master: an in-IDE reasoning assistant that classifies intent, fetches memory context, and orchestrates read-only tool calls on the owner's behalf. Phase-28 MVP.",
     addedIn: "2.61.0",

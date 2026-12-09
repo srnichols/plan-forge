@@ -116,8 +116,8 @@ for (const [shell, run] of Object.entries(runners)) {
 describe.skipIf(!(isWin || BASH))("the shipped chain entry blocks through PreCommit.mjs", () => {
   it("runCommandEntry returns blocked for the template's diff-classify entry", async () => {
     const { runCommandEntry } = await import(pathToFileURL(join(HOOKS, "PreCommit.mjs")).href);
-    const cfg = JSON.parse(readFileSync(join(HOOKS, "plan-forge.json"), "utf-8"));
-    const entry = cfg.hooks.preCommit.chain.find((e) => e.name === "diff-classify");
+    const cfg = JSON.parse(readFileSync(join(HOOKS, "plan-forge", "precommit.json"), "utf-8"));
+    const entry = cfg.chain.find((e) => e.name === "diff-classify");
     const dir = seedRepo();
     stageLargeLeak(dir);
     const result = runCommandEntry(entry, { cwd: dir });

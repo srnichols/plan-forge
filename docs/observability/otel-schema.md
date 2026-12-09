@@ -1,8 +1,10 @@
 # Plan Forge — OpenTelemetry Schema Reference
 
-> **Spec version**: Phase-OTEL-AUDIT-EXPORT
-> **OTel conventions**: `gen_ai.*` experimental (Development) — opt-in via `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`
-> **Activation gate**: set `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_ENABLED=true`) to enable all span emission. When unset, the OTel path is a complete no-op.
+> **Spec version**: Phase-OTEL-AUDIT-EXPORT, reconciled with the code on 2026-11-21 (v3.35.x)
+> **OTel conventions**: `gen_ai.*` experimental (Development). Plan Forge always emits the attributes below; `OTEL_SEMCONV_STABILITY_OPT_IN` is an OpenTelemetry convention for instrumentation libraries and is not read by Plan Forge.
+> **Activation gate**: `pforge-mcp/telemetry.mjs` emits spans and metrics only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. `OTEL_ENABLED=true` opens the SDK bootstrap in `otel-init.mjs` but does not by itself enable emission. When the endpoint is unset, the OTel path is a complete no-op.
+>
+> **Status of this reference**: the tables describe what the code emits today. Attributes, events and relationships that were specified but are not emitted are collected under [Specified but not implemented](#specified-but-not-implemented), so nothing from the original specification is lost.
 
 ---
 
@@ -12,11 +14,12 @@ Set once at SDK initialization. Applied to every span and metric from this proce
 
 | Attribute | Value |
 |---|---|
-| `service.name` | `"pforge-mcp"` |
-| `service.version` | Contents of `VERSION` file (e.g. `"2.90.12"`) |
-| `service.namespace` | `"plan-forge"` |
-| `host.name` | `os.hostname()` |
-| `os.type` | `os.type()` |
+| `service.name` | `OTEL_SERVICE_NAME`, default `"plan-forge-mcp"` (`otel-init.mjs`) |
+| other resource attributes | Whatever the OpenTelemetry Node SDK's default resource detectors add. Plan Forge itself sets only `service.name`. |
+
+Spans and metrics come from the instrumentation scope `pforge-mcp`. The SDK is started with `getNodeAutoInstrumentations()`.
+
+The local `trace.json` carries its own `resource` block, written by `createTraceContext`: `service.name` `"plan-forge-orchestrator"`, `service.version` resolved from the installed Plan Forge version, `host.name`, `os.type`, `user.name` and `project.name`. None of these reach the OTLP resource, and the two `service.name` values differ.
 
 ---
 
@@ -24,120 +27,133 @@ Set once at SDK initialization. Applied to every span and metric from this proce
 
 ### 1. LLM Call Span — `gen_ai.chat` (CLIENT)
 
-Emitted for every LLM completion request made by the orchestrator.
+Implemented by `_emitChatSpan`, which runs on a `chat-completed` orchestrator event. The orchestrator emits this event for every worker attempt that reports a model plus input/output usage, including retry attempts. Prompt and completion text are never attached.
 
-**Span name**: `"chat {model}"` — e.g. `"chat claude-sonnet-5.5"`
+**Span name**: `"gen_ai.chat {model}"` — e.g. `"gen_ai.chat claude-sonnet-5.5"`
 
 | Attribute | Type | Notes |
 |---|---|---|
 | `gen_ai.operation.name` | string | Always `"chat"` |
-| `gen_ai.provider.name` | string | `"anthropic"` \| `"openai"` \| `"x_ai"` \| `"azure.ai.openai"` \| `"github"` |
+| `gen_ai.provider.name` | string | Inferred from the model name: `"openai"` \| `"anthropic"` \| `"xai"` \| `"google"` \| `"mistralai"` \| `"unknown"`, unless the event carries a provider |
 | `gen_ai.request.model` | string | Requested model identifier |
-| `gen_ai.response.model` | string | Actual model used (from response) |
-| `gen_ai.usage.input_tokens` | int | Total input tokens including cache reads |
+| `gen_ai.response.model` | string | Model that answered, when the event carries it |
+| `gen_ai.usage.input_tokens` | int | Input tokens |
 | `gen_ai.usage.output_tokens` | int | Output tokens |
-| `gen_ai.usage.reasoning.output_tokens` | int | Reasoning tokens when applicable |
-| `gen_ai.usage.cache_read.input_tokens` | int | Subset of input tokens served from cache |
-| `gen_ai.usage.cache_creation.input_tokens` | int | Tokens written to cache |
-| `gen_ai.response.id` | string | Provider response ID |
-| `gen_ai.response.finish_reasons` | string[] | Stop reasons (e.g. `["end_turn"]`) |
+| `gen_ai.usage.cache_read.input_tokens` | int | Provider-reported cache-read input tokens, when reported |
+| `gen_ai.usage.cache_creation.input_tokens` | int | Provider-reported cache-creation input tokens, when reported |
+| `gen_ai.usage.reasoning.output_tokens` | int | Provider-reported reasoning output tokens, when reported |
 | `pforge.cost.usd` | double | Computed cost in USD (vendor-namespace; no `gen_ai.cost` exists in spec) |
-| `pforge.slice.number` | int | Current slice number (correlation) |
-| `pforge.run.id` | string | Run UUID (correlation) |
-| `pforge.actor.source` | string | From event field: `"orchestrator"` \| `"worker"` \| `"user"` \| `"hook"` \| `"environment"` |
-| `pforge.action.security_risk` | string | From event field: `"none"` \| `"low"` \| `"medium"` \| `"high"` \| `"critical"` |
-| `error.type` | string | Exception class name when span status is ERROR |
-
-**Events (opt-in)**:
-Gated by `pforge.telemetry.captureContent: true` in `.forge.json` (default `false` — PII guard).
-When enabled: `gen_ai.client.inference.operation.details` event carrying `gen_ai.prompt` and `gen_ai.completion`.
+| `pforge.slice.number` | string | Current slice number (correlation) |
+| `pforge.run.id` | string | Run ID (correlation) |
+| `gen_ai.conversation.id` | string | Stable run ID, shared with the agent and workflow spans |
 
 ---
 
-### 2. Tool Call Span — `execute_tool` (INTERNAL)
+### 2. Tool Call Span — `execute_tool` (CLIENT)
 
-Emitted for every MCP tool dispatch (Plan Forge tools and user-defined extensions).
+Emitted by `emitToolSpan`, which the tool-call wrapper in `server/tool-handlers.mjs` calls after each MCP tool invocation. The span's start time is back-dated by the call's duration.
 
 **Span name**: `"execute_tool {tool_name}"` — e.g. `"execute_tool forge_run_plan"`
 
 | Attribute | Type | Notes |
 |---|---|---|
 | `gen_ai.operation.name` | string | Always `"execute_tool"` |
-| `gen_ai.tool.name` | string | Tool identifier (e.g. `"forge_run_plan"`) |
-| `gen_ai.tool.type` | string | Always `"function"` |
-| `gen_ai.tool.call.id` | string | Correlates to `tool_call_id` in LLM messages |
-| `pforge.run.id` | string | Run UUID |
-| `pforge.slice.number` | int | Current slice number |
+| `gen_ai.tool.name` | string | MCP tool identifier |
+| `gen_ai.tool.type` | string | `"extension"` for MCP tools |
+| `gen_ai.tool.call.id` | string | Included when the caller supplies one |
+| `pforge.tool.name` | string | Tool identifier (e.g. `"forge_run_plan"`) |
+| `pforge.tool.duration_ms` | int | Call duration |
+| `pforge.tool.error` | boolean | `true` when the tool returned an error |
+| `pforge.run.id` | string | Active run ID when a plan run is in progress; empty outside a run |
+
+When Plan Forge has an active slice, the tool span is started with the slice's
+active OpenTelemetry context. Outside a run it is emitted without a parent.
 
 ---
 
-### 3. Slice Span — `invoke_agent` (INTERNAL)
+### 3. Slice Span — `invoke_agent` (CLIENT)
 
-Emitted for each slice execution within a plan run.
+Emitted on the `slice-started` event. The span is started and ended at once, so it marks when the slice began and has no duration; the slice's start, end and status are in the local `trace.json`.
 
 **Span name**: `"invoke_agent slice-{n}"` — e.g. `"invoke_agent slice-3"`
 
 | Attribute | Type | Notes |
 |---|---|---|
 | `gen_ai.operation.name` | string | Always `"invoke_agent"` |
+| `gen_ai.agent.id` | string | Stable `telemetry.agentId`, default `plan-forge/<projectName>` |
+| `gen_ai.conversation.id` | string | Run ID |
 | `gen_ai.agent.name` | string | Slice identifier (e.g. `"slice-3"`) |
 | `gen_ai.agent.version` | string | Plan commit SHA |
 | `pforge.plan.name` | string | Plan name (e.g. `"Phase-28.2"`) |
 | `pforge.slice.number` | string | Slice number |
-| `pforge.run.id` | string | Run UUID |
+| `pforge.run.id` | string | Run ID |
+| `pforge.actor.source` | string | Event field: `"orchestrator"` \| `"worker"` \| `"user"` \| `"hook"` \| `"environment"` |
+| `pforge.action.security_risk` | string | Event field: `"none"` \| `"low"` \| `"medium"` \| `"high"` \| `"critical"` |
+
+The agent span is a child of the plan's `invoke_workflow` span. Foundry
+external-agent registration can match it by `gen_ai.agent.id`.
 
 ---
 
-### 4. Plan Run Span — `invoke_workflow` (INTERNAL)
+### 4. Plan Run Span — `invoke_workflow` (CLIENT)
 
-Emitted once per `pforge run-plan` invocation. Parent span for all slice spans.
+Emitted once per `pforge run-plan` invocation, on the `run-started` event. Like the slice span it is started and ended at once. It is not the OTLP parent of the slice spans; correlate them by `pforge.run.id`.
 
 **Span name**: `"invoke_workflow {plan-name}"` — e.g. `"invoke_workflow Phase-28.2"`
 
 | Attribute | Type | Notes |
 |---|---|---|
 | `gen_ai.operation.name` | string | Always `"invoke_workflow"` |
-| `gen_ai.workflow.name` | string | Plan name |
-| `pforge.plan.path` | string | Relative path to plan file |
-| `pforge.plan.commit_sha` | string | Git SHA of plan file at execution time |
+| `gen_ai.conversation.id` | string | Run ID |
+| `gen_ai.workflow.name` | string | Plan identifier from the `run-started` event |
+| `pforge.plan.path` | string | Same value as `gen_ai.workflow.name` |
+| `pforge.plan.commit_sha` | string | Plan commit SHA, when known |
 | `pforge.quorum.mode` | string | `"auto"` \| `"power"` \| `"speed"` \| `"false"` |
 | `pforge.quorum.threshold` | int | Quorum threshold value |
-| `pforge.run.id` | string | Run UUID |
+| `pforge.run.id` | string | Run ID |
 
 ---
 
-### 5. Validation Gate Span — `pforge.gate` (INTERNAL)
+### 5. Validation Gate Span — `run_gate` (CLIENT)
 
-Emitted for each validation gate execution. No `gen_ai.*` attributes — gates are Plan Forge constructs, not AI operations.
+Emitted on the `gate-passed` event. No `gen_ai.*` attributes — gates are Plan Forge constructs, not AI operations. The start time is back-dated by the gate's duration.
 
-**Span name**: `"pforge.gate {gate_name}"` — e.g. `"pforge.gate tests-pass"`
+**Span name**: `"run_gate slice-{n}"` — e.g. `"run_gate slice-3"`
 
 | Attribute | Type | Notes |
 |---|---|---|
-| `pforge.gate.name` | string | Human-readable gate identifier |
-| `pforge.gate.result` | string | `"pass"` \| `"fail"` \| `"blocked"` |
-| `pforge.slice.number` | int | Slice that ran this gate |
-| `pforge.run.id` | string | Run UUID |
+| `pforge.gate.passed` | boolean | `false` when the event reports a failure |
+| `pforge.gate.fail_open` | boolean | Copied from the event's `failOpen` field |
+| `pforge.slice.number` | string | Slice that ran this gate |
+| `pforge.run.id` | string | Run ID |
 
 ---
 
 ## Metrics
 
-Two histogram instruments emit on every LLM call. Exported every 60 seconds.
+Two histogram instruments are recorded by `_recordChatMetrics` alongside each
+real `chat-completed` event emitted by the orchestrator.
 
 | Instrument | Unit | Description | Key attributes |
 |---|---|---|---|
-| `gen_ai.client.operation.duration` | `s` | End-to-end LLM call latency | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model` |
-| `gen_ai.client.token.usage` | `{token}` | Token count per call, one observation per token class | `gen_ai.token.type` (`"input"` \| `"output"` \| `"cache_read"` \| `"cache_creation"` \| `"reasoning"`) |
+| `gen_ai.client.operation.duration` | `s` | End-to-end LLM call latency | `gen_ai.operation.name`, `gen_ai.system`, `gen_ai.request.model`, `gen_ai.response.model` |
+| `gen_ai.client.token.usage` | `{token}` | Token count per call, one observation per token class | the same attributes plus `gen_ai.token.type` (`"input"` \| `"output"` \| `"cache_read"` \| `"cache_creation"` \| `"reasoning"`) |
+
+The metric attributes name the provider with `gen_ai.system`, where the chat span uses `gen_ai.provider.name`. Plan Forge passes no metric reader to the SDK, so export behavior follows the OpenTelemetry SDK's own configuration.
 
 ---
 
-## Opt-in Events
+## Specified but not implemented
 
-| Event name | Gate | Payload |
+The original specification (Phase-OTEL-AUDIT-EXPORT; [`enterprise-fleet-readiness.md`](../research/enterprise-fleet-readiness.md) §8.6) describes more than the code emits. These items have no emitting code as of v3.35.x. Closing them is planned in Phase-63.
+
+| Item | Specified as | Why it matters |
 |---|---|---|
-| `gen_ai.client.inference.operation.details` | `pforge.telemetry.captureContent: true` | `gen_ai.prompt`, `gen_ai.completion` |
-| `gen_ai.evaluation.result` | Always emitted on `forge_analyze` / quorum synthesis | Score, model, pass/fail |
+| Chat-span attributes `gen_ai.response.id`, `gen_ai.response.finish_reasons`, `pforge.actor.source`, `pforge.action.security_risk`, `error.type` | Chat span attributes | Additional response and error attribution |
+| Event `gen_ai.client.inference.operation.details` carrying `gen_ai.prompt` and `gen_ai.completion` | Gated by `telemetry.captureContent: true` in `.forge.json` (default `false`, a PII guard) | Prompt and completion capture. The code does not read the setting and never attaches content to a span |
+| Event `gen_ai.evaluation.result` | Emitted on `forge_analyze` and on quorum synthesis, with score, model and pass/fail | Evaluation results in the trace backend. Nothing emits it |
+| Span kind `INTERNAL` for tool, slice, workflow and gate spans | `INTERNAL` | The code uses `CLIENT` for all five |
+| Resource attributes `service.version`, `service.namespace`, `host.name`, `os.type` | Set once at SDK initialization | Not set on the OTLP resource. They appear only in the local `trace.json` resource block, whose `service.version` is the installed Plan Forge version |
 
 ---
 
@@ -165,20 +181,19 @@ If the activation gate is open but the packages are missing, `initOtel()` return
 
 ### Environment variables
 
-| Variable | Purpose |
-|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Activates OTel emission. Point to your collector (e.g. `http://localhost:4318`). When unset, OTel is completely disabled. |
-| `OTEL_ENABLED` | Alternative activation gate. Set to `true` or `1`. |
-| `OTEL_SERVICE_NAME` | Override `service.name` (default: `pforge-mcp`). |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers for your OTLP collector (e.g. `Authorization=Bearer <token>`). Operator-managed. |
-| `OTEL_SEMCONV_STABILITY_OPT_IN` | Set to `gen_ai_latest_experimental` to enable `gen_ai.*` semantic conventions. |
-| `OTEL_LOG_LEVEL` | SDK diagnostics. Set to `error` to surface export failures — see below. |
+| Variable | Read by | Purpose |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Plan Forge and the SDK | Activates span and metric emission. Point to an OTLP collector (e.g. `http://localhost:4318`). When unset, emission is off. |
+| `OTEL_ENABLED` | `otel-init.mjs` | Set to `true` or `1` to open the SDK bootstrap. Emission still needs `OTEL_EXPORTER_OTLP_ENDPOINT`. |
+| `OTEL_SERVICE_NAME` | Plan Forge | Overrides `service.name` (default `plan-forge-mcp`). |
+| `OTEL_EXPORTER_OTLP_HEADERS` | OpenTelemetry SDK | Auth headers for the collector (e.g. `Authorization=Bearer <token>`). Operator-managed. |
+| `OTEL_LOG_LEVEL` | OpenTelemetry SDK | SDK diagnostics. Set to `error` to surface export failures — see below. |
+
+Plan Forge does not read `OTEL_SEMCONV_STABILITY_OPT_IN` or `PFORGE_OTEL`.
 
 > **Seeing no traces? Set `OTEL_LOG_LEVEL=error` first.**
 >
-> `OTEL_ENABLED=true` on its own is a valid setup: with no `OTEL_EXPORTER_OTLP_ENDPOINT` the SDK targets the standard OTLP default, `localhost:4318`. If a collector is listening there, everything works.
->
-> If nothing is listening, spans are dropped **and the SDK says nothing** — export failures go to OpenTelemetry's `diag` channel, which is a no-op until a logger is registered. Measured: over a 20 s window with no collector, the default configuration emits no diagnostic at all. Setting `OTEL_LOG_LEVEL=error` makes the cause obvious:
+> If `OTEL_EXPORTER_OTLP_ENDPOINT` points at a collector that is not listening, spans are dropped **and the SDK says nothing** — export failures go to OpenTelemetry's `diag` channel, which is a no-op until a logger is registered. Measured: over a 20 s window with no collector, the default configuration emits no diagnostic at all. Setting `OTEL_LOG_LEVEL=error` makes the cause obvious:
 >
 > ```
 > Export retry time 4184ms exceeds remaining timeout 1679ms, not retrying further.
@@ -189,38 +204,23 @@ If the activation gate is open but the packages are missing, `initOtel()` return
 
 ### `.forge.json` settings
 
-```json
-{
-  "telemetry": {
-    "captureContent": false
-  }
-}
-```
-
-| Key | Default | Notes |
-|---|---|---|
-| `telemetry.captureContent` | `false` | When `true`, prompt and completion text are included in `gen_ai.client.inference.operation.details` span events. **PII risk** — enable only in controlled environments. |
+None. The `telemetry.captureContent` setting described in the original specification is not read by the code and is not in the `.forge.json` schema. Prompt and completion text are never attached to spans (see [Specified but not implemented](#specified-but-not-implemented)).
 
 ---
 
-## Span Parent-Child Hierarchy
+## Span Relationships
 
-```
-invoke_workflow Phase-28.2          (root, CLIENT)
-├── invoke_agent slice-1            (INTERNAL)
-│   ├── chat claude-sonnet-5.5      (INTERNAL, CLIENT for LLM)
-│   ├── execute_tool forge_analyze  (INTERNAL)
-│   └── pforge.gate tests-pass     (INTERNAL)
-├── invoke_agent slice-2            (INTERNAL)
-│   └── ...
-└── ...
-```
+When the OpenTelemetry API is installed, Plan Forge builds the parent context as
+`invoke_workflow` → `invoke_agent` → chat, tool or gate span. The active run ID
+also appears as `gen_ai.conversation.id` and `pforge.run.id`; MCP tool spans
+receive it when a plan run is active. The local `trace.json` retains the same
+relationships through `parentSpanId`, including when OTLP emission is disabled.
 
 ---
 
 ## Implementation Notes
 
-- All `@opentelemetry/*` packages are `optionalDependencies`. Loaded via dynamic `import()` with try/catch. The server starts cleanly whether or not they are installed.
+- The OpenTelemetry packages are not dependencies of `pforge-mcp` (see [Install the OTel packages](#install-the-otel-packages)). They are loaded with dynamic `import()` inside try/catch, so the server starts cleanly whether or not they are installed.
 - The existing `trace.json` / `manifest.json` / `index.jsonl` sink in `telemetry.mjs` is **unchanged**. OTel is a sibling output — both coexist.
 - Audit export (`pforge audit export`) reads the same files; it does not depend on OTel being enabled.
 - `pforge.cost.usd` uses the same computed value as `priceSlice()` in `cost-service.mjs`. The cost math is not duplicated — the span attribute is set by reading the already-computed value.

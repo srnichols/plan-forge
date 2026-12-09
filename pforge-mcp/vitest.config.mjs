@@ -29,6 +29,7 @@ const configDir = fileURLToPath(new URL(".", import.meta.url));
 // keep their public-entry imports, so the bug-219 deep-import guard stays green.
 const sdkSrc = fileURLToPath(new URL("../pforge-sdk/src/", import.meta.url)).replace(/\\/g, "/");
 const masterRoot = fileURLToPath(new URL("../pforge-master/", import.meta.url)).replace(/\\/g, "/");
+const MAX_TEST_WORKERS = 4;
 
 // `pforge self-update` ships pforge-mcp/tests/** but not the source-repo tooling those
 // suites exercise, so a healthy consumer install saw `npm test` go red (#249). Each entry
@@ -95,10 +96,13 @@ const SOURCE_ONLY_SUITES = {
     "tests/bash-3-2-portability.test.mjs",
     "tests/dependency-advisory-floors.test.mjs",
     "tests/setup-next-steps.test.mjs",
+    "tests/mcp-json-root.test.mjs",
+    "tests/ci-scope-backstop.test.mjs",
     // These read the checklist, the shared and template instruction directories, the workflow, the release checks and the git checkout.
     "tests/instruction-distribution.test.mjs",
     "tests/tests-leave-tracked-files.test.mjs",
     "tests/release-checks-verbatim.test.mjs",
+    "tests/docs-hygiene.test.mjs",
   ],
   "../.github/instructions/release-checklist.instructions.md": [
     "tests/consumer-test-surface.test.mjs",
@@ -134,6 +138,9 @@ const SOURCE_ONLY_SUITES = {
     "tests/baselines.test.mjs",
     "tests/diff-classify-hook-staged-diff.test.mjs",
     "tests/forbidden-matcher.test.mjs",
+    "tests/forbidden-matcher-copilot-dialect.test.mjs",
+    "tests/hooks-config-contract.test.mjs",
+    "tests/update-hooks-migration.test.mjs",
     "tests/full-suite-regression.test.mjs",
     "tests/issue-257-memory-enumeration.test.mjs",
     "tests/meta-287-hook-launchers.test.mjs",
@@ -161,6 +168,8 @@ export default defineConfig({
     // Use forked processes to avoid Windows libuv UV_HANDLE_CLOSING assertions
     // and Rollup parallel-transform races that occur with the default threads pool.
     pool: "forks",
+    // Full sweeps shell out through Bash/PowerShell; unbounded forks push 30s fixtures into timeout-only failures.
+    maxWorkers: MAX_TEST_WORKERS,
     root: configDir,
     include: ["tests/**/*.test.mjs", "../pforge-sdk/tests/**/*.test.mjs"],
     exclude: ["**/.forge/**", "**/node_modules/**", ...SOURCE_ONLY_EXCLUDES],

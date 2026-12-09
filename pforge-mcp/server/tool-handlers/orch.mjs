@@ -73,6 +73,11 @@ import { checkForUpdate, detectCorruptInstall } from "../../update-check.mjs";
 import { inspectGithubStack } from "../../github-introspect.mjs";
 import { loadMetrics } from "../../github-metrics.mjs";
 import { fetchUserProfile, fetchRepoSummary, scanCopilotCoauthors, PersonalAuthError, PersonalNotFoundError, PersonalRateLimitError } from "../../github-personal.mjs";
+import {
+  buildRunScorecard,
+  DEFAULT_RUN_SCORECARD_RUNS,
+  MAX_RUN_SCORECARD_RUNS,
+} from "../../cost-service.mjs";
 import { loadActivity } from "../../team-activity.mjs";
 import { buildTeamDashboard } from "../../dashboard/team-dashboard.mjs";
 import { delegateReview, ReviewDelegateNoPrError, ReviewDelegateAuthError } from "../../github-review-delegate.mjs";
@@ -86,6 +91,8 @@ import { syncInstructions } from "../../sync-instructions.mjs";
 import { classifyDiff } from "../../diff-classify.mjs";
 import { searchLocalThoughts, isNeuralEmbeddingAvailable } from "../../local-recall.mjs";
 import { ERROR_CODES } from "../../enums.mjs";
+
+const COST_REPORT_HEALTH_TREND_DAYS = 30;
 import {
   PROJECT_DIR,
   PROJECT_DIR_SOURCE,
@@ -184,6 +191,28 @@ async function _callToolHandler_002_forge_abort(request, args) {
 
 }
 
+function projectPlanStatusRouting(summaryText) {
+  try {
+    const summary = JSON.parse(summaryText);
+    if (!Array.isArray(summary.sliceResults)) return summaryText;
+    summary.sliceResults = summary.sliceResults.map((sliceResult) => {
+      if (!sliceResult?.routing) return sliceResult;
+      const { source, chosen } = sliceResult.routing;
+      if (typeof source !== "string" || typeof chosen !== "string") {
+        const { routing: _routing, ...withoutRouting } = sliceResult;
+        return withoutRouting;
+      }
+      return {
+        ...sliceResult,
+        routing: { source, chosen },
+      };
+    });
+    return JSON.stringify(summary, null, 2);
+  } catch {
+    return summaryText;
+  }
+}
+
 async function _callToolHandler_003_forge_plan_status(request, args) {
   const { name } = request.params;
   if (!(name === "forge_plan_status")) return _CALL_TOOL_NO_MATCH;
@@ -218,7 +247,7 @@ async function _callToolHandler_003_forge_plan_status(request, args) {
       const summaryPath = resolve(runsDir, targetDir, "summary.json");
       if (existsSync(summaryPath)) {
         const summary = readFileSync(summaryPath, "utf-8");
-        return { content: [{ type: "text", text: summary }] };
+        return { content: [{ type: "text", text: projectPlanStatusRouting(summary) }] };
       }
 
       // No summary yet — check run.json for in-progress
@@ -256,9 +285,23 @@ async function _callToolHandler_005_forge_cost_report(request, args) {
     const t0 = Date.now();
     try {
       const cwd = args.path ? findProjectRoot(resolve(args.path)) : findProjectRoot(PROJECT_DIR);
+      const runLimit = args.runs ?? DEFAULT_RUN_SCORECARD_RUNS;
+      if (!Number.isInteger(runLimit) || runLimit < 1 || runLimit > MAX_RUN_SCORECARD_RUNS) {
+        return {
+          content: [{
+            type: "text",
+            text: `Cost report error: runs must be an integer from 1 to ${MAX_RUN_SCORECARD_RUNS}`,
+          }],
+          isError: true,
+        };
+      }
       const report = getCostReport(cwd);
+      report.scorecard = buildRunScorecard({
+        cwd,
+        maxRuns: runLimit,
+      });
       try {
-        const ht = getHealthTrend(cwd, 30, ["drift", "cost"]);
+        const ht = getHealthTrend(cwd, COST_REPORT_HEALTH_TREND_DAYS, ["drift", "cost"]);
         report.healthTrend = { trend: ht.trend, dataPoints: ht.dataPoints };
       } catch { /* backward-compatible — omit on failure */ }
       // G1.3 (v2.36): emit an L1 hub event so dashboards can show

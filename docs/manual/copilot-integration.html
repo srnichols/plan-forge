@@ -87,6 +87,10 @@
           <strong>One-liner</strong>: <code>forge_sync_instructions</code> handles the "always true" facts; <code>forge_sync_memories</code> handles the "we learned this last week" facts. The dashboard tab handles "let me look before I commit".
         </div>
 
+        <h2 id="copilot-host-contract">Copilot host contract</h2>
+        <p>Setup writes the same Plan Forge MCP server into <code>.vscode/mcp.json</code>, <code>.claude/mcp.json</code>, and the workspace-root <code>.mcp.json</code>. Existing servers are preserved. The version-1 hook file accepts Copilot's PascalCase event payloads and emits a dual-shape deny so the current and legacy hosts interpret the same verdict.</p>
+        <p>Repository hooks in Copilot CLI prompt mode require a trusted folder. Plan Forge documents this dependency instead of bypassing the host with an implicit <code>--trust-folder</code>. The SDK permission handler and scope enforcement still run. The Copilot SDK v2 adapter is also compatibility-only: the default dependency and routing default stay on the v1 package, while an operator-installed v2 package is normalized lazily behind the same callbacks.</p>
+
         <!-- ─── The data flow ─── -->
         <h2 id="data-flow">The data flow</h2>
 
@@ -166,7 +170,7 @@ forge_sync_instructions({ preview: false })
 
         <ol>
           <li><strong>Trajectories</strong> (<code>.forge/trajectories/*.jsonl</code>), per-slice notes the worker left for itself: "I tried X, it failed because Y, so I switched to Z". These are the gold for "don't repeat this mistake" guidance.</li>
-          <li><strong>Auto-skills</strong> (<code>.forge/auto-skills/*.md</code>), reusable patterns extracted by the Inner Loop. If three slices all needed the same shape of repository test, the fourth slice gets it for free as a skill, and Copilot Chat should know it exists too.</li>
+          <li><strong>Auto-skills</strong> (<code>.forge/skills-auto/*.md</code>), reusable patterns extracted by the Inner Loop. If three slices all needed the same shape of repository test, the fourth slice gets it for free as a skill, and Copilot Chat should know it exists too.</li>
           <li><strong>OpenBrain entries</strong> (L3, if configured), long-form lessons captured via <code>forge_memory_capture</code> or auto-stamped by tools like <code>forge_run_plan</code>.</li>
         </ol>
 

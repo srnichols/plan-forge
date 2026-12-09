@@ -417,15 +417,14 @@ hookSuite("runPreCommitChain — unknown entry type", () => {
 describe.skipIf(!existsSync(new URL("../../templates/.github/hooks/plan-forge.json", import.meta.url)))("shipped plan-forge.json template", () => {
   it("has master-reject as the first chain entry", () => {
     const templatePath = resolve(
-      import.meta.dirname, "..", "..", "templates", ".github", "hooks", "plan-forge.json"
+      import.meta.dirname, "..", "..", "templates", ".github", "hooks", "plan-forge", "precommit.json"
     );
     const cfg = JSON.parse(readFileSync(templatePath, "utf-8"));
-    expect(cfg.hooks.preCommit).toBeDefined();
-    expect(cfg.hooks.preCommit.chain).toBeDefined();
-    expect(Array.isArray(cfg.hooks.preCommit.chain)).toBe(true);
-    expect(cfg.hooks.preCommit.chain.length).toBeGreaterThanOrEqual(1);
-    expect(cfg.hooks.preCommit.chain[0].name).toBe("master-reject");
-    expect(cfg.hooks.preCommit.chain[0].type).toBe("builtin");
+    expect(cfg.chain).toBeDefined();
+    expect(Array.isArray(cfg.chain)).toBe(true);
+    expect(cfg.chain.length).toBeGreaterThanOrEqual(1);
+    expect(cfg.chain[0].name).toBe("master-reject");
+    expect(cfg.chain[0].type).toBe("builtin");
   });
 });
 

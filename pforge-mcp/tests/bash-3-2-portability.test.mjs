@@ -190,6 +190,42 @@ function pforgeProject(files) {
   return dir;
 }
 
+function linkedPforgeProject() {
+  const repository = pforgeProject({ "README.md": "fixture\n" });
+  execFileSync("git", ["add", "pforge.sh", "README.md"], { cwd: repository, stdio: "ignore" });
+  execFileSync("git", [
+    "-c", "user.name=Plan Forge Test",
+    "-c", "user.email=plan-forge@example.invalid",
+    "commit", "-q", "-m", "fixture",
+  ], { cwd: repository, stdio: "ignore" });
+
+  const worktrees = tempDir();
+  const linked = join(worktrees, "linked");
+  execFileSync("git", ["worktree", "add", "-q", "-b", "fixture-linked-worktree", linked], {
+    cwd: repository,
+    stdio: "ignore",
+  });
+  return linked;
+}
+
+describe.skipIf(!BASH)("pforge.sh repository-root discovery", () => {
+  it("runs from a linked worktree where .git is a file", () => {
+    const linked = linkedPforgeProject();
+    expect(readFileSync(join(linked, ".git"), "utf8")).toMatch(/^gitdir:/);
+
+    const nested = join(linked, "nested", "directory");
+    mkdirSync(nested, { recursive: true });
+    const run = spawnSync(BASH, [join(linked, "pforge.sh"), "help"], {
+      cwd: nested,
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain("pforge — Plan Forge Pipeline CLI");
+  });
+});
+
 const CATALOG = JSON.stringify(
   {
     schema_version: "1.0",

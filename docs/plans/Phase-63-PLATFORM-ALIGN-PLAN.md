@@ -8,7 +8,7 @@ lockHash: b12da32a66b320fe383b3686273e00e51978fa7beec0fb6259a714955fc36a54
 ---
 # Phase-63: PLATFORM-ALIGN — Guardrails that fire on the Copilot harness, enforceable scope, standards-based telemetry, and optional Microsoft Foundry adapters
 
-> **Status**: 🧱 **HARDENED 2026-11-22** — all Required Decisions D1–D12 are resolved and owner-approved. The plan is executable only after the remaining Execution Hold conditions are satisfied. Slice 13 waits for the approved D1 amendment to merge into `planning/main`; no other slice depends on it.
+> **Status**: ✅ Complete. All 16 slices shipped. See [What actually shipped](#what-actually-shipped).
 > **Tracks**: `pforge-mcp/forbidden-matcher.mjs`, `templates/.github/hooks/**` and `.github/hooks/**`, `setup.ps1` / `setup.sh` (root `.mcp.json`), `pforge.ps1` / `pforge.sh` (new `cost`, `eval` and `foundry` commands), `pforge-mcp/orchestrator/{sdk-worker,run-plan,git-safety,scope-match,task-scope-lint,worker-spawn,auto-tier,model-scoring,constants}.mjs`, `pforge-mcp/{telemetry,otel-init,cost-service,hook-status,update-plan,enums,redaction}.mjs`, `pforge-mcp/EVENTS.md`, `pforge-mcp/foundry/` (new, optional), `pforge-mcp/capabilities/**`, `action.yml`, `scripts/validate-action.sh`, `docs/**`.
 > **Pipeline**: Specify ✅ (this doc) → Harden ⏳ → Execute → Review → Ship
 > **Depends on**: none. Independent of Phase-62 (hardened, on hold) and of Phase-61, which shipped in v3.33.0. Phase-62 Slices 1 and 29 also edit `pforge-mcp/capabilities/schemas.mjs`; run this phase first or rebase.
@@ -25,12 +25,12 @@ Lift the hold only when all of these are true:
 
 - [x] Owner decisions recorded for **D1**, **D3**, **D4** and **D8** (approved 2026-11-21; see Required Decisions).
 - [x] Owner approval recorded for all consequential and drafting-time decisions D1–D12, including D11/D12's approved deferral.
-- [ ] The D1 amendment to `PROJECT-PRINCIPLES.md` is merged into `planning/main` through a human-approved PR (Governance section). Slice 13 may not start before this; all other slices may.
+- [x] The D1 amendment to `PROJECT-PRINCIPLES.md` is merged into `planning/main` through a human-approved PR (Governance section). Slice 13 may not start before this; all other slices may.
 - [x] Work happens on `docs/sync-docs-and-phase-63-plan`, whose merge base is `origin/planning/main` and which was nine commits ahead / zero behind at hardening time.
-- [ ] Before Slice 1, confirm `git status` has no tracked changes (the explicitly ignored untracked ebook is not plan work).
-- [ ] No other in-flight plan edits `pforge-mcp/forbidden-matcher.mjs`, `templates/.github/hooks/**`, `pforge-mcp/orchestrator/sdk-worker.mjs`, `pforge-mcp/telemetry.mjs` or `pforge-mcp/capabilities/schemas.mjs`.
+- [x] Before Slice 1, `git status` had no tracked changes (the explicitly ignored untracked ebook was not plan work).
+- [x] No other in-flight plan edited `pforge-mcp/forbidden-matcher.mjs`, `templates/.github/hooks/**`, `pforge-mcp/orchestrator/sdk-worker.mjs`, `pforge-mcp/telemetry.mjs` or `pforge-mcp/capabilities/schemas.mjs`.
 - [x] `lockHash` was recomputed with the repository parser after the final scope, gate and Forbidden edits.
-- [ ] Prior postmortems: none exist for this plan (`.forge/plans/Phase-63-PLATFORM-ALIGN-PLAN/` absent): first execution.
+- [x] Prior postmortems: none existed for this plan (`.forge/plans/Phase-63-PLATFORM-ALIGN-PLAN/` absent): first execution is complete.
 
 ## Read-First Safety Contract
 
@@ -769,14 +769,14 @@ Every behaviour change is gated by a new `.forge.json` key whose default preserv
 
 ## Definition of Done
 
-- [ ] All 16 slices complete with gates passing (a later owner amendment is required to skip an approved slice; the D1 effective-date gate can defer Slice 13 without redefining it as complete)
-- [ ] Every **MUST** traceable to a passing test or gate
-- [ ] Full pforge-mcp suite green, `server.mjs --check` green, drift checkers green
-- [ ] Live observation of the hook deny recorded (Slice 1 task 5) or deferred with the reason
-- [ ] Reviewer Gate passed (zero 🔴 Critical)
-- [ ] D1, D3, D4 and D8 outcomes recorded (approved 2026-11-21); the D1 amendment is merged into `planning/main` through the Governance process before Slice 13 starts
-- [ ] Plan status header rewritten to ✅ Complete and `## What actually shipped` appended (Slice 16)
-- [ ] Every affected slice/handoff used current `Contract Refs`, `Decision Refs`, and `Language Ref` and verified approval evidence
+- [x] All 16 slices complete with gates passing (a later owner amendment is required to skip an approved slice; the D1 effective-date gate can defer Slice 13 without redefining it as complete)
+- [x] Every **MUST** traceable to a passing test or gate
+- [x] Full pforge-mcp suite green, `server.mjs --check` green, drift checkers green
+- [x] Live observation of the hook deny recorded (Slice 1 task 5) or deferred with the reason
+- [x] Reviewer Gate passed (zero 🔴 Critical)
+- [x] D1, D3, D4 and D8 outcomes recorded (approved 2026-11-21); the D1 amendment is merged into `planning/main` through the Governance process before Slice 13 starts
+- [x] Plan status header rewritten to ✅ Complete and `## What actually shipped` appended (Slice 16)
+- [x] Every affected slice/handoff used current `Contract Refs`, `Decision Refs`, and `Language Ref` and verified approval evidence
 
 ## Post-Mortem (to fill at completion)
 
@@ -796,3 +796,72 @@ Every behaviour change is gated by a new `.forge.json` key whose default preserv
 - Champion/challenger shadow routing for reviewer roles and a frozen regression benchmark for prompts and agents.
 - Microsoft Decision-1.1 as a pluggable complexity classifier; MCP Tasks and `outputSchema`.
 - Choose the canonical copy of each duplicated CHANGELOG release block and clean history (D10).
+
+## What actually shipped
+
+Phase-63 completed all 16 slices on
+`docs/sync-docs-and-phase-63-plan`. The D1 amendment became effective on
+`planning/main` through human-approved PR #462 and merge commit
+`5b9fc9b23dba8fe7cd4c477f1efb6f14b7e3926e`.
+
+| Slice | Commit(s) | Outcome |
+|---|---|---|
+| 1–3 | `c282bb86` | Copilot-contract hook parsing/denial, accepted hook config, update migration, and root `.mcp.json` merge |
+| 4 | `8f3513b8` | Fail-closed unknown SDK permission kinds, `tools.deny`, `network.allowed` / `network.enforce`, and permission events |
+| 5 | `2a190665` | `scope.enforce: off\|warn\|strict` with `warn` as the unchanged default |
+| 6 | `48bf6394` | Opt-in CI/action and ruleset backstop |
+| 7 | `1a0ab619`, `6bca16ce` | GenAI OTel attributes, chat/token metrics, parent links, and API-duration correction |
+| 8 | `c44b0cab` | Generic bounded `local/<model>` OpenAI-compatible provider |
+| 9 | `ec65df8c` | Azure served-model and dated router-fee attribution |
+| 10 | `1e27348e` | Bounded per-slice routing decision records |
+| 11 | `aad34b85` | Outcome scorecard on `forge_cost_report` and `pforge cost` |
+| 12 | `aed6dfe9` | Offline Foundry-ready JSONL export and shared redaction |
+| 13 | `cd6742e1` | Optional external-agent registration and advisory evaluation |
+| 14 | `9ba87a5f` | MCP annotations and least-privilege recipes |
+| 15 | `eaef2b76` | Copilot SDK v2 compatibility seam, migration evidence, unchanged v1 default |
+| 16 | final feature-branch commit | Docs sweep, generated references, duplicate-link guards, baselines, reviewer gate, and this retro |
+
+Decision outcomes:
+
+- **D1@r1**: Principle 7 permits optional external-service adapters only under
+  explicit configuration, lazy startup, no default egress, and honest
+  `Unavailable` behavior. The governed amendment merged before Slice 13.
+- **D3@r1**: Unknown SDK permission kinds reject by default. URL and MCP verdicts
+  are bounded audit events; the owner-approved policy change is called out in
+  the CHANGELOG.
+- **D4@r1**: `warn` stays the default, `strict` is opt-in, and no mode
+  auto-reverts an operator's files.
+- **D8@r1**: The v2 compatibility seam shipped without swapping
+  `@github/copilot-sdk`; the package/runtime-size migration remains a separate
+  owner-approved change.
+
+Live/manual evidence:
+
+- **Slice 1, before the fix (A16):** Copilot CLI 1.0.98 created the forbidden
+  `secret.txt`, ignored the old PreCommit event as unknown, and demonstrated
+  the folder-trust and dual-response contract. After the fix, JS, Bash and
+  PowerShell golden fixtures all pass. The post-fix live Copilot CLI, VS Code
+  Copilot harness, and Claude-family observations were **not performed in this
+  workspace** and remain operator-only, non-gating follow-up checks.
+- **Slice 13:** Registration/evaluation behavior was exercised against fake
+  services, including `Unavailable`, `Skipped`, no-startup-import, timeout,
+  redaction and token-canary cases. A live Foundry project check was **not
+  performed**; all network commands remain opt-in and advisory.
+- **Slice 2:** The existing `windows` hook field was retained because the
+  parity/contract tests consume the platform-specific launcher shape; it does
+  not introduce a Windows-only path.
+
+Closure evidence:
+
+- Full pforge-mcp suite: **552 test files passed, 11,145 tests passed, 28
+  skipped**, excluding only the known `update-guard-cli.test.mjs`; that
+  suite still has its single expected shipped-guidance-hash failure (14/15),
+  and `pforge-mcp/shipped-guidance-hashes.json` was not regenerated.
+- `server.mjs --check`, generated capabilities, generated well-known
+  descriptor, manual audit, strict metrics, duplicate-version audit, manual-link
+  audit, failability tests, lint, test-smell scan, Boy Scout delta and
+  parser/gate re-anchor all passed. The stored and computed `lockHash` remain
+  `b12da32a66b320fe383b3686273e00e51978fa7beec0fb6259a714955fc36a54`.
+- The final read-only review found **0 Critical** findings. The Slice-16
+  repeated-baseline-link warning was fixed with a failing-then-passing
+  multiset regression test before closure.

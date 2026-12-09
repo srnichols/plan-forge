@@ -29,6 +29,7 @@ const configDir = fileURLToPath(new URL(".", import.meta.url));
 // keep their public-entry imports, so the bug-219 deep-import guard stays green.
 const sdkSrc = fileURLToPath(new URL("../pforge-sdk/src/", import.meta.url)).replace(/\\/g, "/");
 const masterRoot = fileURLToPath(new URL("../pforge-master/", import.meta.url)).replace(/\\/g, "/");
+const MAX_TEST_WORKERS = 4;
 
 // `pforge self-update` ships pforge-mcp/tests/** but not the source-repo tooling those
 // suites exercise, so a healthy consumer install saw `npm test` go red (#249). Each entry
@@ -101,6 +102,7 @@ const SOURCE_ONLY_SUITES = {
     "tests/instruction-distribution.test.mjs",
     "tests/tests-leave-tracked-files.test.mjs",
     "tests/release-checks-verbatim.test.mjs",
+    "tests/docs-hygiene.test.mjs",
   ],
   "../.github/instructions/release-checklist.instructions.md": [
     "tests/consumer-test-surface.test.mjs",
@@ -166,6 +168,8 @@ export default defineConfig({
     // Use forked processes to avoid Windows libuv UV_HANDLE_CLOSING assertions
     // and Rollup parallel-transform races that occur with the default threads pool.
     pool: "forks",
+    // Full sweeps shell out through Bash/PowerShell; unbounded forks push 30s fixtures into timeout-only failures.
+    maxWorkers: MAX_TEST_WORKERS,
     root: configDir,
     include: ["tests/**/*.test.mjs", "../pforge-sdk/tests/**/*.test.mjs"],
     exclude: ["**/.forge/**", "**/node_modules/**", ...SOURCE_ONLY_EXCLUDES],

@@ -136,6 +136,7 @@ cd my-project-plans</code></pre>
         </div>
 
         <p>The wizard detects your tech stack (or uses the preset you specify), creates <code>.github/</code> with instruction files, agents, prompts, skills, and hooks, generates <code>.forge.json</code>, and sets up <code>.vscode/settings.json</code>.</p>
+        <p>Setup also writes a workspace-root <code>.mcp.json</code> beside <code>.vscode/mcp.json</code>. Both contain the same Plan Forge server entry; the root file is the portable Copilot-client form, while the older VS Code and Claude-specific files remain unchanged. The operation is a merge, not an overwrite. <code>pforge update</code> adds a missing root file without replacing servers the project already declared.</p>
 
         <div class="callout callout-tip">
           <strong>Adding to an Existing Project</strong><br>
@@ -216,6 +217,7 @@ cd my-project-plans</code></pre>
 └── copilot-instructions.md     (master config)
 
 .forge.json                     (project configuration)
+.mcp.json                       (portable workspace-root MCP config)
 .vscode/settings.json           (Copilot settings)
 docs/plans/
 ├── DEPLOYMENT-ROADMAP.md       (phase tracker)
@@ -224,7 +226,7 @@ pforge.ps1 / pforge.sh          (CLI scripts)</code></pre>
         </div>
 
         <div class="callout callout-info">
-          <strong>Note on hook names.</strong> Plan Forge ships lifecycle hooks named <code>PreDeploy</code>, <code>PreCommit</code>, <code>PreAgentHandoff</code>, and <code>PostSlice</code> (plus the <code>plan-forge.json</code> hook config). These are <em>not</em> the same as Claude Code's hook names (<code>SessionStart</code>, <code>PreToolUse</code>, etc.), if you're coming from Claude Code, the trigger semantics differ. See <a href="../../.github/hooks/plan-forge.json"><code>.github/hooks/plan-forge.json</code></a> for the live configuration.
+          <strong>Note on hook names.</strong> Plan Forge ships lifecycle hooks named <code>PreDeploy</code>, <code>PreCommit</code>, <code>PreAgentHandoff</code>, and <code>PostSlice</code> (plus the <code>plan-forge.json</code> hook config). These are <em>not</em> the same as Claude Code's hook names (<code>SessionStart</code>, <code>PreToolUse</code>, etc.), if you're coming from Claude Code, the trigger semantics differ. See the <a href="https://github.com/srnichols/plan-forge/blob/master/templates/.github/hooks/plan-forge.json"><code>templates/.github/hooks/plan-forge.json</code></a> source for the live configuration.
         </div>
 
         <!-- ─── Verify with Smith ─── -->

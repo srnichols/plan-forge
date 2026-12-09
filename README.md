@@ -194,6 +194,9 @@ Key tools: `forge_run_plan` · `forge_liveguard_run` · `forge_analyze` · `forg
 | **OpenBrain memory** (L3) | **Recommended** — see [Quick Start § 3](#3-recommended-enable-persistent-memory) | The L3 memory layer. 28 tools auto-capture findings with **Hallmark provenance** stamps via **capability-negotiated OpenBrain writes**. **Anvil** deduplicates Δ-identical writes. 4 prompts search before acting. Without it, Reflexion, Auto-skills, and Federation are inert. |
 | **Extensions** | `pforge ext add <name>` | HIPAA, SaaS multi-tenancy, etc. |
 | **CI validation** | `srnichols/plan-forge-validate@v1` | GitHub Action for plan quality gates. |
+| **Enforced platform guardrails** | Built in | Copilot-compatible hooks, root `.mcp.json`, SDK permission decisions, `scope.enforce`, and an optional PR-time backstop keep file, tool, and network boundaries observable. |
+| **Local and Azure-routed models** | `local/<model>` or configured Azure deployment | Use an existing OpenAI-compatible local server for review/analysis, or attribute an Azure model-router response to the served model without changing slice defaults. |
+| **Evaluation and Foundry observability** | `pforge eval export`, then opt-in `pforge foundry ...` | Export offline slice-outcome JSONL; optionally register an external agent or run an advisory evaluation only after `foundry.enabled: true` and explicit content egress. |
 | **Notifications** | Configure in `.forge.json` | Slack, Discord, Telegram, webhooks via bridge. |
 | **Spec Kit bridge** | Auto-detected | Import specs + constitution from Spec Kit projects. |
 

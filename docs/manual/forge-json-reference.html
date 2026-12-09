@@ -55,6 +55,7 @@
               <tr><td><a href="#forgeMaster"><code>forgeMaster</code></a></td><td>Forge-Master reasoning loop</td><td><code>forge_master_ask</code>, dashboard Forge-Master tab</td></tr>
               <tr><td><a href="#execution"><code>maxParallelism</code>, <code>maxRetries</code>, <code>maxRunHistory</code></a></td><td>Execution limits</td><td>Orchestrator DAG scheduling and retention</td></tr>
               <tr><td><a href="#execution"><code>scope.enforce</code>, <code>scope.allowExtra</code></a></td><td>Changed-path policy</td><td>Slice completion, run summaries, scope-violation events</td></tr>
+              <tr><td><a href="#platform-policy"><code>permissions</code>, <code>azure</code>, <code>pricing</code>, <code>telemetry</code>, <code>foundry</code></a></td><td>Worker policy, provider attribution, and optional external services</td><td>SDK permissions, router cost, OTel identity, evaluation/registration commands</td></tr>
               <tr><td><a href="#quorum"><code>quorum</code></a></td><td>Multi-model consensus</td><td><code>--quorum=...</code> flag, <code>forge_estimate_quorum</code></td></tr>
               <tr><td><a href="#extensions"><code>extensions</code></a></td><td>Installed extensions</td><td><code>pforge ext</code>, Extensions tab</td></tr>
               <tr><td><a href="#hooks"><code>hooks</code></a></td><td>LiveGuard lifecycle hooks</td><td>PreDeploy, PostSlice, PostSliceCleanCode, PreAgentHandoff, PostRun</td></tr>
@@ -201,9 +202,32 @@
               <tr><td><code>impactGate</code></td><td><code>"block"</code> | <code>"warn"</code> | <code>"off"</code> | object</td><td><code>"block"</code></td><td><code>{ "mode": "warn", "command": "bundle exec rspec {files}" }</code></td><td>After a slice's own gate passes, run the tests related to the files the slice changed: tests it changed, tests named after changed files (<code>foo.test.*</code>, <code>test_foo.py</code>, <code>foo_test.go</code>, <code>FooTests.cs</code>), and the Lattice blast radius. Runners are detected for vitest, jest, pytest, <code>go test</code> and <code>dotnet test</code>; <code>command</code> (with <code>{files}</code>) covers anything else, and <code>maxTests</code> (default 40) caps the run. Use <code>"warn"</code> if your suite has known failures.</td></tr>
               <tr><td><code>scope.enforce</code></td><td><code>"off"</code> | <code>"warn"</code> | <code>"strict"</code></td><td><code>"warn"</code></td><td><code>"strict"</code></td><td><code>"off"</code> preserves the legacy check that fails only when the entire diff is outside scope. <code>"warn"</code> keeps that pass/fail behavior and records mixed out-of-scope paths in the slice result and a <code>scope-violation</code> event. <code>"strict"</code> fails any changed path outside <code>[scope:]</code> plus <code>scope.allowExtra</code>. Forbidden paths fail in every mode; no mode auto-reverts files.</td></tr>
               <tr><td><code>scope.allowExtra</code></td><td>string[]</td><td><code>["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"]</code></td><td><code>["**/*.lock"]</code></td><td>Repo-relative globs treated as accepted companion changes beside each slice's declared scope. These entries do not replace feature scope and apply only to <code>warn</code>/<code>strict</code> classification.</td></tr>
+              <tr><td><code>permissions.unknownKinds</code></td><td><code>"reject"</code> | <code>"approve"</code></td><td><code>"reject"</code></td><td><code>"reject"</code></td><td>Policy for SDK permission kinds Plan Forge does not recognize. The default is fail-closed. Changing it to <code>approve</code> is an explicit compatibility opt-in.</td></tr>
 <tr><td><code>resumeOnRetry</code></td><td>boolean</td><td><code>true</code></td><td><code>false</code></td><td>A slice retry resumes the worker's previous session (Copilot CLI <code>--session-id</code>, SDK <code>resumeSession</code>) instead of starting cold, so the worker keeps the files it already read and the changes it already made. A failed resume starts a fresh session. Env override: <code>PFORGE_RESUME_ON_RETRY=0|1</code>.</td></tr>
 <tr><td><code>routing.autoTier</code></td><td><code>"complexity"</code> | <code>"efficiency"</code> | <code>"balance"</code> | <code>"intelligence"</code> | <code>"off"</code></td><td><code>"complexity"</code></td><td><code>"intelligence"</code></td><td>For slices on model <code>auto</code>: run them on the Copilot SDK and let it pick the model for a tier. <code>"complexity"</code> maps the slice complexity score to efficiency (1&ndash;3), balance (4&ndash;6) or intelligence (7&ndash;10). See <a href="advanced-execution.html#cost-optimization">Advanced Execution</a>.</td></tr>
 <tr><td><code>toolProfiles</code></td><td>string | string[]</td><td><code>["core"]</code></td><td><code>["core", "bugs"]</code></td><td>Which MCP tool profiles the server lists at start: <code>core</code> (always on), <code>bugs</code>, <code>liveguard</code>, <code>tempering</code>, <code>crucible</code>, <code>memory</code>, <code>code-intel</code>, <code>team</code>, or <code>full</code> for every tool. VS Code sends at most 128 tools per request across all MCP servers, so Plan Forge lists only <code>core</code> by default and agents load more with <code>forge_tool_profile</code>. Env override: <code>PFORGE_TOOL_PROFILE=bugs,liveguard</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="platform-policy">Platform policy and optional integrations</h2>
+        <p>These settings preserve local operation as the default. Azure and Foundry values are read only when the corresponding provider or command is explicitly selected.</p>
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Example</th><th>Change impact</th></tr></thead>
+            <tbody>
+              <tr><td><code>azure.entraScope</code></td><td>string</td><td><code>"https://cognitiveservices.azure.com/.default"</code></td><td><code>"https://ai.azure.com/.default"</code></td><td>Microsoft Entra scope used for Azure/Foundry inference authentication. Resource/OpenAI and Foundry project endpoints can require different scopes.</td></tr>
+              <tr><td><code>pricing.azureRouter.inputFeePerMTokens</code></td><td>number | null</td><td><code>null</code></td><td><code>0.50</code></td><td>Verified router input-token fee per million tokens. <code>null</code> keeps fee attribution unknown rather than pretending the fee is zero.</td></tr>
+              <tr><td><code>pricing.azureRouter.asOf</code></td><td>date</td><td><code>"2026-12-07"</code></td><td><code>"2026-12-07"</code></td><td>Date on which the configured router fee was verified. Required evidence for a non-null fee.</td></tr>
+              <tr><td><code>telemetry.agentId</code></td><td>string</td><td><code>"plan-forge/&lt;projectName&gt;"</code></td><td><code>"plan-forge/payments"</code></td><td>Stable <code>gen_ai.agent.id</code> and the external-agent registration key. It is not prompt or response content.</td></tr>
+              <tr><td><code>foundry.enabled</code></td><td>boolean</td><td><code>false</code></td><td><code>true</code></td><td>Explicit opt-in for every Foundry command. A false value blocks requests before configuration or network access.</td></tr>
+              <tr><td><code>foundry.projectEndpoint</code></td><td>URI</td><td><em>(unset)</em></td><td><code>https://RESOURCE.services.ai.azure.com/api/projects/PROJECT</code></td><td>Required project endpoint for registration and evaluation. Embedded credentials, query strings and non-loopback HTTP are rejected.</td></tr>
+              <tr><td><code>foundry.agentName</code></td><td>string</td><td><em>(project name)</em></td><td><code>plan-forge-payments</code></td><td>External-agent registration name. Letters, numbers, and hyphens only; 1&ndash;63 characters.</td></tr>
+              <tr><td><code>foundry.evaluationModel</code></td><td>string</td><td><em>(env fallback)</em></td><td><code>"evaluation-deployment"</code></td><td>Azure OpenAI deployment used by the Foundry coherence evaluator.</td></tr>
+              <tr><td><code>foundry.requestTimeoutMs</code></td><td>number</td><td><code>30000</code></td><td><code>60000</code></td><td>Per-request timeout for registration and evaluation calls.</td></tr>
+              <tr><td><code>foundry.pollIntervalMs</code></td><td>number</td><td><code>5000</code></td><td><code>10000</code></td><td>Delay between evaluation status polls.</td></tr>
+              <tr><td><code>foundry.pollTimeoutMs</code></td><td>number</td><td><code>600000</code></td><td><code>900000</code></td><td>Maximum total evaluation polling duration.</td></tr>
             </tbody>
           </table>
         </div>
@@ -300,15 +324,14 @@
           </table>
         </div>
 
-        <h3 id="hooks-preCommit"><code>hooks.preCommit.chain[]</code></h3>
-        <p>Ordered commit-time validation chain executed by <code>.github/hooks/PreCommit.mjs</code> during <code>pforge run-plan</code>. The built-in entries are <code>master-branch-reject</code> first and <code>diff-classify</code> second; the first non-zero exit stops the commit.</p>
+        <h3 id="hooks-preCommit"><code>hooks.preCommit</code> and the dedicated chain file</h3>
+        <p>Ordered commit-time validation lives in <code>.github/hooks/plan-forge/precommit.json#chain[]</code>. The legacy chain in this subsection remains readable during migration, but <code>pforge update</code> extracts it to the dedicated file. In <code>.forge.json</code>, <code>hooks.preCommit.rejectMasterDuringRun</code> controls only the built-in default-branch rejection.</p>
         <div class="overflow-x-auto mb-6">
           <table class="manual-table">
             <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Example</th><th>Change impact</th></tr></thead>
             <tbody>
-              <tr><td><code>hooks.preCommit.chain</code></td><td>array</td><td><code>[{ name: "master-branch-reject", ... }, { name: "diff-classify", ... }]</code></td><td><code>[{ "name": "custom-check", "command": "node scripts/check.js" }]</code></td><td>Defines the ordered PreCommit chain. Entries run sequentially; first non-zero exit aborts the commit.</td></tr>
-              <tr><td><code>hooks.preCommit.chain[].name</code></td><td>string</td><td><code>"master-branch-reject"</code> / <code>"diff-classify"</code></td><td><code>"license-scan"</code></td><td>Stable display name for logs and diagnostics. The first built-in entry is <code>master-branch-reject</code>; the second is <code>diff-classify</code>.</td></tr>
-              <tr><td><code>hooks.preCommit.chain[].command</code></td><td>string</td><td><code>node .github/hooks/PreCommit.mjs &lt;name&gt;</code></td><td><code>node scripts/license-scan.mjs</code></td><td>Command executed for that chain entry. Use a deterministic command that exits non-zero on block.</td></tr>
+              <tr><td><code>hooks.preCommit.rejectMasterDuringRun</code></td><td>boolean</td><td><code>true</code></td><td><code>false</code></td><td>When false, the default-branch rejection becomes advisory. Other chain entries keep their own blocking policy.</td></tr>
+              <tr><td><code>.github/hooks/plan-forge/precommit.json#chain</code></td><td>array</td><td><code>master-reject</code>, <code>diff-classify</code>, <code>error-catalog</code></td><td><code>{ "name": "custom-check", "command": "node scripts/check.js" }</code></td><td>Ordered command/builtin entries. The first blocking result aborts the commit.</td></tr>
             </tbody>
           </table>
         </div>

@@ -110,6 +110,16 @@
 
         <p>"Anything related to users" gives the AI free rein to refactor 20 files. "Don't break things" isn't enforceable. Be specific about paths, and list forbidden actions as concrete file patterns. That's how you get lasagna code, clean layers, each with a purpose, instead of spaghetti where everything touches everything.</p>
 
+        <h3 id="scope-enforcement">Permission and scope policy</h3>
+        <p>A Scope Contract is also a runtime boundary. Put tool and network policy in the plan frontmatter when the slice needs a tighter worker:</p>
+        <pre><code>---
+tools.deny: [forge_anvil_dlq_drain, forge_abort]
+network.allowed: [api.github.com, registry.npmjs.org]
+network.enforce: true
+---</code></pre>
+        <p>The SDK worker rejects unknown permission kinds by default, denies listed tools, and enforces the host allowlist for URL requests when <code>network.enforce</code> is true. URL and MCP decisions are recorded as bounded <code>permission-decision</code> events without request content.</p>
+        <p>Changed paths are classified by <code>.forge.json#scope.enforce</code>: <code>off</code> preserves the legacy all-outside check, <code>warn</code> (default) records mixed out-of-scope paths without changing pass/fail, and <code>strict</code> fails any path outside the slice scope plus <code>scope.allowExtra</code>. Forbidden paths fail in every mode. No mode reverts the files; the operator decides recovery. See the <a href="../integrations/github-rulesets.html">GitHub ruleset and CI recipes</a> for the same boundary at pull-request time.</p>
+
         <!-- ─── Slicing Strategy ─── -->
         <h2 id="slicing">Slicing Strategy</h2>
 

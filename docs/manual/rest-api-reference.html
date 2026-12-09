@@ -314,7 +314,7 @@
         <table class="manual-table">
           <thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>GET</td><td><code>/api/notifications/config</code></td><td>Notification channel config</td><td>Slack, Teams, PagerDuty, Email per <a href="forge-json-reference.html#notifications">.forge.json</a>.</td></tr>
+            <tr><td>GET</td><td><code>/api/notifications/config</code></td><td>Notification channel config</td><td>Slack, Teams, PagerDuty, Email per <a href="remote-bridge.html#config">the Remote Bridge config</a>.</td></tr>
             <tr><td>POST</td><td><code>/api/notifications/config</code></td><td>Update channels</td><td>Body: partial config; deep-merged.</td></tr>
             <tr><td>GET</td><td><code>/api/audit/config</code></td><td>Audit drain loop config</td><td>Returns drain interval, ring sizes, destinations.</td></tr>
             <tr><td>PUT</td><td><code>/api/audit/config</code></td><td>Update audit config</td><td>Full replacement of audit subtree.</td></tr>

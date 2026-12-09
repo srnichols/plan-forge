@@ -16,22 +16,32 @@
  *
  * Usage:
  *   node scripts/check-manual-links.mjs                  # check vs baseline
+ *   node scripts/check-manual-links.mjs --root <path>    # check another repository fixture
  *   node scripts/check-manual-links.mjs --save-baseline  # record current state as baseline
  *   node scripts/check-manual-links.mjs --include-external  # also warn on dead external hrefs (best-effort)
  *   node scripts/check-manual-links.mjs --verbose        # print every link checked
  */
 
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve, dirname, join, extname } from "node:path";
+import { resolve, dirname, join, extname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(__dirname, "..");
+const ARGS = process.argv.slice(2);
+
+function optionValue(name) {
+  const equalsArg = ARGS.find((arg) => arg.startsWith(`${name}=`));
+  if (equalsArg) return equalsArg.slice(name.length + 1);
+  const index = ARGS.indexOf(name);
+  return index === -1 ? null : ARGS[index + 1] ?? null;
+}
+
+const ROOT = resolve(optionValue("--root") ?? resolve(__dirname, ".."));
 const MANUAL_DIR = join(ROOT, "docs", "manual");
 
-const INCLUDE_EXTERNAL = process.argv.includes("--include-external");
-const VERBOSE = process.argv.includes("--verbose");
-const SAVE_BASELINE = process.argv.includes("--save-baseline");
+const INCLUDE_EXTERNAL = ARGS.includes("--include-external");
+const VERBOSE = ARGS.includes("--verbose");
+const SAVE_BASELINE = ARGS.includes("--save-baseline");
 
 const BASELINE_FILE = join(ROOT, ".check-manual-links-baseline.json");
 
@@ -74,6 +84,46 @@ function isCdnOrFont(href) {
   return /cdn\.tailwindcss|fonts\.googleapis|fonts\.gstatic|cdn\.jsdelivr/i.test(href);
 }
 
+function displayPath(path) {
+  return relative(ROOT, path).split(sep).join("/");
+}
+
+function loadBaseline() {
+  if (!existsSync(BASELINE_FILE)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(BASELINE_FILE, "utf8"));
+    if (!Array.isArray(parsed)) {
+      console.warn("Warning: baseline is not an array — treating all issues as new.");
+      return [];
+    }
+    return parsed.map((entry) => {
+      if (typeof entry === "string") return { finding: entry, reason: "" };
+      if (entry && typeof entry.finding === "string") {
+        return { finding: entry.finding, reason: typeof entry.reason === "string" ? entry.reason : "" };
+      }
+      console.warn("Warning: ignoring malformed manual-link baseline entry.");
+      return null;
+    }).filter(Boolean);
+  } catch (error) {
+    console.warn(`Warning: could not parse baseline file — treating all issues as new (${error.message}).`);
+    return [];
+  }
+}
+
+function filterNewFindings(findings, baseline) {
+  const remaining = new Map();
+  for (const entry of baseline) {
+    remaining.set(entry.finding, (remaining.get(entry.finding) ?? 0) + 1);
+  }
+
+  return findings.filter((finding) => {
+    const available = remaining.get(finding) ?? 0;
+    if (available === 0) return true;
+    remaining.set(finding, available - 1);
+    return false;
+  });
+}
+
 // ─── Cache: id sets per HTML file ─────────────────────────────────────────────
 const idCache = new Map();
 
@@ -88,6 +138,11 @@ function getIds(filePath) {
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
+if (!existsSync(MANUAL_DIR)) {
+  console.error(`Manual directory not found: ${displayPath(MANUAL_DIR)}`);
+  process.exit(1);
+}
+
 const htmlFiles = readdirSync(MANUAL_DIR)
   .filter((f) => extname(f) === ".html")
   .map((f) => join(MANUAL_DIR, f));
@@ -99,7 +154,7 @@ for (const filePath of htmlFiles) {
   const html = readFileSync(filePath, "utf8");
   const links = extractLinks(html);
   const fileDir = dirname(filePath);
-  const fileName = filePath.replace(MANUAL_DIR + "\\", "").replace(MANUAL_DIR + "/", "");
+  const fileName = relative(MANUAL_DIR, filePath).split(sep).join("/");
 
   for (const href of links) {
     // Skip data URIs and empty
@@ -125,7 +180,6 @@ for (const filePath of htmlFiles) {
         const msg = `${fileName}: broken anchor "${href}" (id not found in same file)`;
         findings.push(msg);
         brokenCount++;
-        console.warn(`  ✗ ${msg}`);
       } else {
         log(`  [OK anchor] ${fileName}${href}`);
       }
@@ -141,10 +195,9 @@ for (const filePath of htmlFiles) {
     const resolvedPath = resolve(fileDir, path);
 
     if (!existsSync(resolvedPath)) {
-      const msg = `${fileName}: broken link "${href}" (file not found: ${resolvedPath.replace(ROOT, "")})`;
+      const msg = `${fileName}: broken link "${href}" (file not found: ${displayPath(resolvedPath)})`;
       findings.push(msg);
       brokenCount++;
-      console.warn(`  ✗ ${msg}`);
       continue;
     }
 
@@ -157,7 +210,6 @@ for (const filePath of htmlFiles) {
         const msg = `${fileName}: broken anchor "${href}" (id "${anchor}" not found in ${path})`;
         findings.push(msg);
         brokenCount++;
-        console.warn(`  ✗ ${msg}`);
       } else {
         log(`  [OK anchor] ${href}`);
       }
@@ -171,23 +223,26 @@ console.log("");
 console.log(`Manual link check complete — ${htmlFiles.length} files scanned`);
 
 if (SAVE_BASELINE) {
-  writeFileSync(BASELINE_FILE, JSON.stringify(findings, null, 2), "utf8");
+  const previousEntries = loadBaseline();
+  const previousByFinding = new Map(previousEntries.map((entry) => [entry.finding, entry.reason]));
+  const entries = findings.map((finding) => ({
+    finding,
+    reason: previousByFinding.get(finding) || "Requires maintainer review before suppression.",
+  }));
+  writeFileSync(BASELINE_FILE, `${JSON.stringify(entries, null, 2)}\n`, "utf8");
   console.log(`✓ Baseline saved to ${BASELINE_FILE.replace(ROOT, ".")} (${findings.length} known issue(s))`);
   process.exit(0);
 }
 
 // Load baseline to filter out known pre-existing issues
-let baseline = [];
-if (existsSync(BASELINE_FILE)) {
-  try {
-    baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8"));
-  } catch {
-    console.warn("Warning: could not parse baseline file — treating all issues as new.");
+const baseline = loadBaseline();
+for (const entry of baseline) {
+  if (!entry.reason) {
+    console.warn(`Warning: baseline entry has no reason: ${entry.finding}`);
   }
 }
 
-const baselineSet = new Set(baseline);
-const newFindings = findings.filter((f) => !baselineSet.has(f));
+const newFindings = filterNewFindings(findings, baseline);
 
 if (baseline.length > 0 && findings.length > newFindings.length) {
   const knownCount = findings.length - newFindings.length;

@@ -704,6 +704,49 @@ This is defensible because Microsoft demonstrably does not ship a Plan Forge–s
 8. **No first-party AGENTS.md adoption by Microsoft** — Copilot uses `copilot-instructions.md` and `.github/instructions/*.instructions.md`. Plan Forge already supports both, but Microsoft's gravity is toward its own instruction-file conventions, not the cross-vendor AGENTS.md spec.
 9. **Microsoft account-team default is "just use workflow agents"** — Plan Forge needs a clear, repeatable answer: the SDLC depth (scope contracts, slice gates, completeness sweeps, fleet roll-up, cost attribution per slice, the 4-session model) that Microsoft hasn't built and shows no signs of building.
 
+### 11.9 Phase-63 addendum (2026-11; reverified 2026-12-08)
+
+Phase 63 treats the following Microsoft Foundry capabilities as optional
+composition points, not as Plan Forge runtime requirements. Re-verification
+against Microsoft Learn on 2026-12-08 found:
+
+- **Hosted agents are generally available** and support agent runtimes written
+  in Python or C#. JavaScript/OpenAI-compatible SDKs remain valid clients, so a
+  Python or .NET shim can make a hosted agent a viable optional remote-worker
+  experiment without changing Plan Forge's local-first default.
+- **External-agent registration is the recommended observability and evaluation
+  path for agents running outside Foundry.** It stores metadata, matches traces
+  through `gen_ai.agent.id` / `otel_agent_id`, and does not host, proxy, or
+  invoke the external runtime. This supersedes the one-way-only observation in
+  §11.8 item 5 for trace visibility; it does not add a Plan Forge run entity to
+  the Foundry portal.
+- **Evaluation-driven Agent Optimizer configuration search runs prompt agents
+  and hosted agents, not external agents.** The separate skill-optimization
+  experience is preview: it can learn from recorded external-agent traces and
+  publish skill versions, but external-agent baseline/candidate execution and
+  candidate promotion remain unsupported.
+- **Model training is not one rolling Foundry lifecycle.** Microsoft publishes
+  per-model retirement dates for OpenAI-family training and deployments into
+  2027 and later. MAI, Muse, Qwen, `gpt-oss`, and some adapter-based or
+  programmed-training paths are model-specific and several remain preview or
+  access-gated. Existing Plan Forge gates and trajectories can inform future
+  graders, but Phase 63 intentionally adds no training or hosted-worker
+  adapter.
+
+Implementation and product boundaries are recorded in
+[`Phase-63-PLATFORM-ALIGN-PLAN.md`](../plans/Phase-63-PLATFORM-ALIGN-PLAN.md).
+Current operator guidance lives in
+[`foundry-evaluations.md`](../integrations/foundry-evaluations.md).
+
+Sources:
+
+- [Foundry Hosted Agents](https://learn.microsoft.com/en-us/agent-framework/hosting/foundry-hosted-agent)
+- [Register external agents for observability and evaluation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/register-external-agent)
+- [Agent Optimizer overview](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/agent-optimizer-overview)
+- [Optimize skills from traces (preview)](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/optimize-skills-from-traces)
+- [Training in Microsoft Foundry](https://learn.microsoft.com/en-us/azure/foundry/fine-tuning/overview)
+- [Foundry Models lifecycle and support policy](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirements)
+
 ---
 
 ## Section 12 — Bug surfaced by audit: cost-service token coverage (CRITICAL)

@@ -1,7 +1,7 @@
 # `.forge/` Directory Schema
 
-> **Version**: 2.0
-> **Last Updated**: 2026-11-21
+> **Version**: 2.1
+> **Last Updated**: 2026-12-08
 > **Reflects**: Plan Forge v3.35.x. The `.forge.json` keys, the run-directory file list and the state-file lists were checked against the code that writes them: `pforge-mcp/capabilities/schemas.mjs` (config), `pforge-mcp/orchestrator/` and `pforge-mcp/telemetry.mjs` (run artifacts), `pforge-mcp/memory.mjs` (state files). The JSON examples for `run.json`, `slice-N.json`, `summary.json` and `cost-history.json` are illustrative and were not re-derived field by field.
 
 This document defines every file and directory under `.forge/`, their format, which tool creates them, and their purpose.
@@ -33,6 +33,13 @@ This document defines every file and directory under `.forge/`, their format, wh
   "gateRunner": "host",
   "gateAllowedPrefixes": ["az bicep"],
   "routing": { "copilotSdk": "prefer", "autoTier": "complexity" },
+  "permissions": { "unknownKinds": "reject" },
+  "scope": {
+    "enforce": "warn",
+    "allowExtra": ["**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"]
+  },
+  "telemetry": { "agentId": "plan-forge/my-project" },
+  "foundry": { "enabled": false },
   "quorum": {
     "enabled": false,
     "auto": true,
@@ -64,6 +71,10 @@ Top-level keys (defaults in parentheses):
 | `impactGate` | After a slice's gate passes, run the tests related to the files it changed |
 | `quorum` | Multi-model consensus: `enabled`, `auto`, `threshold`, `preset`, `models`, `reviewerModel`, `dryRunTimeout` |
 | `routing` | Worker routing switches: `copilotSdk`, `grokCli`, `autoTier` |
+| `permissions`, `scope` | SDK unknown-kind policy plus changed-path enforcement (`off`, `warn`, `strict`) |
+| `azure`, `pricing` | Entra scope and dated Azure router-fee attribution |
+| `telemetry` | Stable `gen_ai.agent.id`; prompt/completion capture is not a setting |
+| `foundry` | Optional external-agent registration and evaluation; `enabled` defaults to `false` |
 | `hooks`, `openclaw` | LiveGuard hook configuration; optional OpenClaw analytics bridge |
 | `runtime`, `brain` | Opt-in inner-loop subsystems (gate synthesis, reviewer) and memory federation |
 | `extensions` | Installed extensions |
@@ -114,9 +125,21 @@ Top-level keys (defaults in parentheses):
     "cost_usd": 0.12
   },
   "worker": "gh-copilot",
-  "model": "claude-opus-5.5"
+  "model": "claude-opus-5.5",
+  "scopeViolations": ["docs/unplanned.md"],
+  "routing": {
+    "chosen": "claude-opus-5.5",
+    "source": "plan-model",
+    "considered": [],
+    "reason": "The slice's explicit model was selected."
+  }
 }
 ```
+
+`scopeViolations` is bounded and may carry a `truncated` companion in the
+full result. `routing` is bounded to a chosen model, source, reason, and at most
+eight considered candidates. It contains no prompt, response, credential, or
+token payload. These are embedded fields, not new standalone files.
 
 ### `.forge/runs/<timestamp>/slice-N-log.txt`
 - **Format**: Plain text
@@ -196,7 +219,9 @@ Top-level keys (defaults in parentheses):
 
 ### Other files in a run directory
 - `orphans-slice-<n>.json` — files that were already dirty when slice `n` started and were left out of its commit (`pforge-mcp/orchestrator/git-safety.mjs`).
-- `slices/<n>/network.log` — hosts a worker contacted, written when the plan declares `network.allowed` (log-only; `pforge-mcp/orchestrator/run-plan.mjs`).
+- `slices/<n>/network.log` — hosts a worker contacted, written when the plan
+  declares `network.allowed`; `network.enforce: true` also makes the proxy and
+  SDK permission handler reject non-matches (`pforge-mcp/orchestrator/run-plan.mjs`).
 
 ### `.forge/runs/index.jsonl`
 - **Format**: JSONL, append-only; a malformed line is skipped when the index is read
@@ -292,6 +317,18 @@ Everything else under `.forge/` is runtime state. Entries written by features ad
 - **Directories**: `runs`, `traces`, `telemetry`, `plans`, `digests`, `trajectories`, `crucible`, `tempering`, `runbooks`, `graph`, `bugs`, `analysis`, `fm-sessions`, `skills-auto`, `cache`, `validation`, `chain-logs`, `health`, `archive`, `network-logs`, `notifications`, `hammer-forge-master`, `load-sim`, `orchestrator-logs`
 
 Log, pid and temporary files (`*.log`, `*.pid`, `tmp-*`, `*.bak`) are treated as ephemeral rather than orphans, and `pforge forge-home-cleanup` moves stale ones to `.forge/archive/<YYYY-MM>/`.
+
+### `.forge/evals/<name>.jsonl`
+- **Format**: JSONL, one Foundry-compatible outcome row per slice
+- **Created By**: `pforge eval export --out .forge/evals/<name>.jsonl`
+- **Contents**: Local run metadata plus optional redacted/truncated `query` and
+  `response` fields when `--include-content` is explicit
+- **Lifecycle**: User-selected output path; the command creates parent
+  directories. No path is created unless an operator runs the offline export.
+
+The optional Foundry registration and evaluation commands do not add another
+`.forge/` artifact. Their request/result is returned to the caller, and
+credentials stay in environment variables or `.forge/secrets.json`.
 
 ---
 

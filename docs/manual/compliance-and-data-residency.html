@@ -35,7 +35,7 @@
 
       <h2 id="tldr-for-security-review">TL;DR for security review</h2>
 
-      <p>Plan Forge is <strong class="text-slate-200">local-first</strong>. The orchestrator runs on the developer's machine or a CI runner inside the customer's network. There is no Plan Forge SaaS service. Source code does not leave the customer's network unless the customer chooses to call a hosted LLM (and even then, all logging stays local). The audit trail is structured, complete, and exportable. Identity supports bearer tokens, Entra ID OIDC (v3.14.0+), Okta OIDC (v3.16.0+), and SCIM 2.0 provisioning (v3.17.0+) with SCIM-group-to-RBAC-role mapping (v3.18.0+) &mdash; see the <a href="#identity">Identity providers</a> section below.</p>
+      <p>Plan Forge is <strong class="text-slate-200">local-first</strong>. The orchestrator runs on the developer's machine or a CI runner inside the customer's network. There is no Plan Forge SaaS service. Source code does not leave the customer's network unless the customer chooses to call a hosted LLM (and even then, all logging stays local). The audit trail is structured, complete, and exportable. Identity supports bearer tokens, Entra ID OIDC (v3.14.0+), Okta OIDC (v3.16.0+), and SCIM 2.0 provisioning (v3.17.0+) with SCIM-group-to-RBAC-role mapping (v3.18.0+) &mdash; see the <a href="#identity-and-authentication">Identity providers</a> section below.</p>
 
       <table class="manual-table">
         <thead><tr><th>Concern</th><th>Status</th></tr></thead>
@@ -397,17 +397,15 @@ pforge search --since 2026-04-01 --sources run,liveguard,bug --output audit.json
 
       <h2 id="observability-export">Observability export</h2>
 
-      <p>The Week 2 work in the enterprise hardening track adds first-class OpenTelemetry export. Spec is documented in the enterprise-fleet-readiness research §8.6. Summary:</p>
+      <p>OpenTelemetry export is opt-in and additive to Plan Forge's local trace and audit artifacts. It activates only when an operator sets <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>; the OpenTelemetry SDK packages are not bundled into the default install.</p>
 
       <h3 id="observability-emitted">What gets emitted</h3>
       <ul>
-        <li><strong class="text-slate-200">Spans</strong> for every LLM call (CLIENT, kind chat/embeddings/etc.) with full <code>gen_ai.*</code> attribute set including token counts (input, output, cache_read, cache_write, reasoning), latency, model, provider</li>
-        <li><strong class="text-slate-200">Spans</strong> for every MCP tool call (INTERNAL, kind execute_tool) with tool name and call ID</li>
-        <li><strong class="text-slate-200">Spans</strong> for every slice (INTERNAL, kind invoke_agent) with plan/slice correlation</li>
-        <li><strong class="text-slate-200">Spans</strong> for every plan run (INTERNAL, kind invoke_workflow)</li>
-        <li><strong class="text-slate-200">Spans</strong> for every validation gate (INTERNAL, plan-forge-vendor namespace)</li>
+        <li><strong class="text-slate-200">Spans</strong> for chat calls with operation, provider, request/response model, token counts, cache/reasoning tokens when reported, run/slice correlation, and computed cost</li>
+        <li><strong class="text-slate-200">Spans</strong> for MCP tools, slices, plan runs, and validation gates, connected by active parent context where a run exists</li>
+        <li><strong class="text-slate-200">Stable identity</strong>: <code>gen_ai.agent.id</code> from <code>telemetry.agentId</code> and <code>gen_ai.conversation.id</code> from the run id</li>
         <li><strong class="text-slate-200">Metrics</strong>, <code>gen_ai.client.operation.duration</code> histogram, <code>gen_ai.client.token.usage</code> histogram</li>
-        <li><strong class="text-slate-200">Events</strong> (opt-in), <code>gen_ai.client.inference.operation.details</code> with input/output messages (gated by <code>pforge.telemetry.captureContent</code> flag, default off, PII implications)</li>
+        <li><strong class="text-slate-200">No content</strong>: Plan Forge never attaches prompt or completion text to a span in this phase</li>
       </ul>
 
       <h3 id="observability-vendor-extensions">Vendor-namespaced extensions</h3>
@@ -416,7 +414,7 @@ pforge search --since 2026-04-01 --sources run,liveguard,bug --output audit.json
 
       <h3 id="observability-backends">Backends supported</h3>
 
-      <p>Anything that speaks OTLP. Tested compatibility (planned for Week 2):</p>
+      <p>Anything that accepts standard OTLP, subject to the backend's mapping of the experimental <code>gen_ai.*</code> conventions:</p>
       <ul>
         <li>Splunk Observability Cloud</li>
         <li>Datadog</li>
@@ -428,9 +426,9 @@ pforge search --since 2026-04-01 --sources run,liveguard,bug --output audit.json
 
       <h3 id="observability-privacy">Privacy controls</h3>
       <ul>
-        <li>Content capture (prompt + completion text) is <strong class="text-slate-200">opt-in by default</strong></li>
-        <li>Three patterns supported: don't capture / capture as span attributes / externalize via hook to a separate store with only references on the span</li>
-        <li>Toggle via <code>pforge.telemetry.captureContent</code> config flag and standard OTel env vars</li>
+        <li>Prompt and completion text are not attached to spans and there is no <code>telemetry.captureContent</code> setting.</li>
+        <li>The stable agent id is not content. Operators may choose a project-safe value through <code>telemetry.agentId</code>.</li>
+        <li>Foundry external-agent registration and trace evaluation remain opt-in; repository-derived query/response egress requires an explicit <code>--include-content</code> flag and redaction.</li>
       </ul>
 
       <h2 id="common-security-review-questions">Common security review questions</h2>

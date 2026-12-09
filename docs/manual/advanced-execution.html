@@ -485,6 +485,7 @@ ArgumentException.ThrowIfNullOrWhiteSpace(customerName);</code></pre>
 
       <h3>Copilot SDK route</h3>
       <p>Since v3.29, Copilot-servable models (<code>gpt-*</code> and Copilot-served Grok) run through <code>@github/copilot-sdk</code> instead of a spawned Copilot CLI. If the SDK cannot start, the run falls back to the CLI. Claude models are not affected and keep the CLI route.</p>
+      <p>The v2 compatibility seam is lazy. Plan Forge still declares <code>@github/copilot-sdk</code> as the default dependency; if an operator separately installs <code>@microsoft/copilot-sdk</code>, the adapter maps v2's explicit mode, nested event/permission options, and session shapes onto the worker's established contract. A broken installed v2 package fails explicitly rather than silently falling back. The default dependency swap is a separate migration, documented in <a href="../research/copilot-sdk-v2-migration.html"><code>copilot-sdk-v2-migration.md</code></a>.</p>
       <p>On the same tasks and model, the SDK route cost 33–36% less, read about 46% fewer input tokens and finished in about half the time. It loads less context per turn. You can measure it in your own setup with <code>node scripts/benchmark/sdk-parity.mjs</code>.</p>
       <p>To keep spawning the CLI, opt out:</p>
       <pre><code>{
@@ -516,6 +517,17 @@ ArgumentException.ThrowIfNullOrWhiteSpace(customerName);</code></pre>
 
       <p>Per-slice telemetry now records <code>host</code>, <code>billingSurface</code>, and <code>billingWarning</code> in <code>slice-N.json</code> so cost aggregation can distinguish flat subscription CLIs, Copilot AI-credit token spend, and direct provider API spend in the Cost Report.</p>
 
+      <h2 id="routing-evidence">Routing Evidence and Bounded Records</h2>
+      <p>Every successful or failed slice result carries a <code>routing</code> object with the chosen model, source, reason, and at most eight considered candidates. The record explains override, host preference, history, availability, fallback, and escalation choices without storing prompts, responses, tokens, or secrets. <code>forge_plan_status</code> returns only a bounded summary; the full record remains in the run artifact.</p>
+      <p><code>forge_cost_report</code> and <code>pforge cost --scorecard</code> aggregate accepted slices into a top-ten outcome scorecard: acceptance rate, first-pass rate, retry rate, gate-failure count, cost per accepted slice, and median duration. Historical rows are not quality judgments by themselves; the exact gate outcome remains authoritative.</p>
+
+      <h2 id="local-and-azure-providers">Local and Azure-Routed Providers</h2>
+      <p>Prefix a review/analysis model with <code>local/</code> to call an existing OpenAI-compatible server through <code>PFORGE_LOCAL_BASE_URL</code>. Local models are never slice-execution workers, carry no tool loop, and report provider usage as <code>null</code> when the server omits it. Cost is zero for the model API call, not for the operator's hardware or hosting. See <a href="../integrations/local-models.html">the local-model guide</a>.</p>
+      <p>For an Azure model-router deployment, Plan Forge attributes the response to the model named by the endpoint and adds only a dated operator-configured router fee. The default fee is <code>null</code>, which means unknown rather than zero. Deployment-to-model overrides live in <code>.forge/foundry-deployments.json</code>; they do not add a provider dependency.</p>
+
+      <h2 id="optional-foundry">Optional Foundry Commands</h2>
+      <p><code>pforge eval export</code> is offline and creates one JSONL outcome row per slice. Foundry network commands remain behind <code>foundry.enabled: true</code>: <code>pforge foundry register</code> defaults to dry-run, and <code>pforge foundry eval</code> returns <code>Skipped</code> unless <code>--include-content</code> is explicit. Configuration, authentication, timeout, and service failures return <code>Unavailable</code>; none are treated as a pass. See <a href="../integrations/foundry-evaluations.html">the Foundry evaluation guide</a>.</p>
+
       <h2 id="cost-optimization">Cost Optimization</h2>
       <p>The orchestrator tracks model performance in <code>.forge/model-performance.json</code>, success rate, average cost, and duration per model. It auto-selects the cheapest model with &gt;80% historical pass rate.</p>
 
@@ -530,7 +542,7 @@ ArgumentException.ThrowIfNullOrWhiteSpace(customerName);</code></pre>
 
       <ul>
         <li><strong>Preview costs</strong>: <code>pforge run-plan --estimate docs/plans/Phase-7.md</code></li>
-        <li><strong>Review spend</strong>: <code>pforge cost</code> or Dashboard Cost tab</li>
+        <li><strong>Review spend and outcomes</strong>: <code>pforge cost</code>, <code>pforge cost --scorecard</code>, or Dashboard Cost tab</li>
         <li><strong>Agent-per-slice routing</strong>: Override model per slice with <code>--model</code> flag</li>
         <li><strong>Reduce context</strong>: Use targeted <code>Context:</code> lists per slice (see <a href="writing-plans.html#context">Chapter 4</a>)</li>
       </ul>

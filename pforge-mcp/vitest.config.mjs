@@ -128,7 +128,10 @@ const SOURCE_ONLY_SUITES = {
     "tests/lattice-chunker-treesitter.test.mjs",
     "tests/notifications-webhook.test.mjs",
   ],
-  "../docs/manual": ["tests/manual-chapter-headings.test.mjs"],
+  "../docs/manual": [
+    "tests/manual-chapter-headings.test.mjs",
+    "tests/scope-enforce.test.mjs",
+  ],
   "../docs/capabilities.md": [
     "tests/capabilities-doc-sync.test.mjs",
     "tests/orchestrator-complexity.test.mjs",

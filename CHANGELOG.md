@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `pforge.sh` now recognizes linked Git worktrees, whose `.git` marker is a file rather than a directory. Bash CLI commands no longer stop with `ERROR: Not inside a git repository` before dispatch when run from a linked worktree (#465).
+
 ## [3.36.0] — 2026-12-09 — Copilot platform alignment and cost-to-outcome execution
 
 ### Added

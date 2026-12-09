@@ -7,12 +7,14 @@
 
 ## Current Release
 
-**v3.35.9** (2026-11-04) — Pipeline-agent guidance and rehearsal diagnostics. The five pipeline agents no longer say they start each other as nested subagents (#455: that chain has never been run from the shipped files, and the agents now say so), and the release rehearsal names the failing tests of a project's installed suite (#457). It follows 3.35.0–3.35.8: a `[manual]` gate stops an auto run for a human check (#369), projects extend the gate allowlist with `gateAllowedPrefixes` (#367), a plan's Stop Conditions and a `--- PLAN CONTEXT ---` block reach every worker prompt (#365, #320), a slice no longer passes when its worker stops on a Blocker report or changes nothing (#338), and `pforge check` finds agent tool names that fail in the Copilot CLI (#449). See [CHANGELOG.md](CHANGELOG.md) for full release notes.
+**v3.36.1** (2026-12-09) — Bash linked-worktree hotfix. The Bash CLI recognizes file-based `.git` markers used by linked Git worktrees, so `pforge` commands run there instead of stopping with "Not inside a git repository." It follows v3.36.0's Copilot platform alignment and cost-to-outcome execution release. See [CHANGELOG.md](CHANGELOG.md) for full release notes.
 
 ### Releases since v3.18.0
 
 > One line per release, taken from the CHANGELOG headings. The CHANGELOG is the record; this list is the index.
 
+- **v3.36.1** (2026-12-09) — Bash CLI supports linked Git worktrees with file-based `.git` markers
+- **v3.36.0** (2026-12-09) — Copilot platform alignment, enforced worker guardrails, outcome scorecards, local/Azure routing, optional Foundry evaluation, MCP annotations, and Copilot SDK v2 compatibility
 - **v3.35.9** (2026-11-04) — the pipeline agents no longer say they start each other as subagents, and the release rehearsal names the tests that fail
 - **v3.35.8** (2026-11-04) — the Entra sign-in takes a fixed msal-node, pforge check finds agent tool names that fail in the Copilot CLI, a Blocks clause no longer breaks a plan, and CI runs for planning/main
 - **v3.35.7** (2026-11-03) — the pipeline agents can create files, the Swift test runner can run tests, and a test run leaves the tracked files alone
@@ -104,7 +106,7 @@ Previous: **v2.90.10** (2026-05-05) — Forge-Master Cross-Session Recall (Phase
 
 Previous: **v2.90.10** (2026-05-05) — Forge-Master Conversation Memory (Phase-38.1). Adds file-based JSONL session persistence to the Forge-Master reasoning engine. `runTurn` loads prior conversation turns before classification and persists each turn to disk. Per-tab session IDs flow from the dashboard (`sessionStorage` UUID) through `x-pforge-session-id` HTTP header to `deps.sessionId` in `runTurn`. Sessions auto-rotate at 200 turns. New CLI: `pforge fm-session list|purge`.
 
-**In flight (next)**: Phase-61 (FORGE-MASTER-CLAW-AWARE) shipped in v3.33.0. Phase-62 (PFORGE-CLAW) remains hardened and on hold. Phase-63 (PLATFORM-ALIGN, [plan](docs/plans/Phase-63-PLATFORM-ALIGN-PLAN.md)) completed all 16 slices on the feature branch: Copilot-compatible hooks and root `.mcp.json`, enforced tool/network/scope guardrails, CI and ruleset backstops, GenAI telemetry, a local provider, Azure router attribution, routing records and a scorecard, optional Foundry evaluation/registration, MCP annotations, and the Copilot SDK v2 compatibility seam. Phase-64 (LEARNING-LOOP, hardened, [plan](docs/plans/Phase-64-LEARNING-LOOP-PLAN.md)) is next: a standalone gate grader (`pforge grade`), a frozen benchmark of accepted slices, cost-capped model and asset comparisons, an asset scan, and a verified training export; all D1–D10 are approved, with the Foundry training adapter explicitly deferred/skipped under D6.
+**In flight (next)**: Phase-61 (FORGE-MASTER-CLAW-AWARE) shipped in v3.33.0. Phase-62 (PFORGE-CLAW) remains hardened and on hold. Phase-63 (PLATFORM-ALIGN, [plan](docs/plans/Phase-63-PLATFORM-ALIGN-PLAN.md)) shipped in v3.36.0 with all 16 slices complete: Copilot-compatible hooks and root `.mcp.json`, enforced tool/network/scope guardrails, CI and ruleset backstops, GenAI telemetry, a local provider, Azure router attribution, routing records and a scorecard, optional Foundry evaluation/registration, MCP annotations, and the Copilot SDK v2 compatibility seam. Phase-64 (LEARNING-LOOP, hardened, [plan](docs/plans/Phase-64-LEARNING-LOOP-PLAN.md)) is next: a standalone gate grader (`pforge grade`), a frozen benchmark of accepted slices, cost-capped model and asset comparisons, an asset scan, and a verified training export; all D1–D10 are approved, with the Foundry training adapter explicitly deferred/skipped under D6.
 
 See [CHANGELOG.md](CHANGELOG.md) for full release notes.
 

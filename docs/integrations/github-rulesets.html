@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Rulesets and Least-Privilege MCP — Plan Forge</title>
+  <meta name="description" content="Use Plan Forge scope enforcement, GitHub rulesets, required checks, and client-side MCP approvals as complementary governance controls." />
+  <link rel="canonical" href="https://planforge.software/integrations/github-rulesets.html" />
+  <link rel="icon" type="image/svg+xml" href="../assets/plan-forge-logo.svg" />
+  <link rel="stylesheet" href="../assets/tailwind.built.css" />
+  <link rel="stylesheet" href="../assets/shared.css" />
+</head>
+<body class="bg-slate-950 text-slate-300 min-h-screen">
+  <nav class="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-slate-800/60">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="../index.html"><img src="../assets/plan-forge-logo.svg" alt="Plan Forge" class="h-7 w-auto" /></a>
+      <div class="flex items-center gap-5 text-sm">
+        <a href="../docs.html" class="text-slate-400 hover:text-slate-100">Documentation</a>
+        <a href="../capabilities.html#platform-alignment" class="text-slate-400 hover:text-slate-100">Capabilities</a>
+        <a href="../manual/" class="text-forge-400 hover:text-forge-300 font-semibold">Manual</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <p class="text-xs font-bold tracking-[0.18em] uppercase text-rose-400 mb-3">Integration guide · v3.36.0</p>
+    <h1 class="text-4xl font-black text-white mb-4">GitHub Rulesets and Least-Privilege MCP</h1>
+    <p class="text-lg text-slate-400 mb-8">Plan Forge validates a pull request's scope at the repository boundary. GitHub rulesets and host-level tool policy provide independent controls over who can push, what must pass, and which operations an AI client can invoke.</p>
+
+    <div class="rounded-2xl border border-rose-500/25 bg-rose-500/[0.06] p-5 mb-10">
+      <p class="text-sm text-slate-300"><strong class="text-rose-300">Use the controls together.</strong> The Plan Forge action is not a replacement for branch protection, and MCP annotations are not authorization. Scope policy, PR checks, and client allowlists defend different boundaries.</p>
+    </div>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">1. Enforce changed-path scope in CI</h2>
+      <p class="mb-4">Enable <code>scope-check: true</code> on the Plan Forge action. The action locates the active hardened plan, verifies its lock hash, diffs <code>base-ref...HEAD</code>, and applies the plan's Scope Contract plus Forbidden Actions.</p>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>name: Plan Forge
+
+on:
+  pull_request:
+
+jobs:
+  validate:
+    name: Plan Forge Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: srnichols/plan-forge-validate@v1
+        with:
+          scope-check: true
+          base-ref: origin/${{ github.base_ref }}</code></pre>
+      <div class="overflow-x-auto mt-6">
+        <table class="w-full text-sm border-collapse">
+          <thead><tr class="border-b border-slate-700 text-left"><th class="py-2 pr-4">Mode</th><th class="py-2">Behavior</th></tr></thead>
+          <tbody class="text-slate-400">
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>off</code></td><td>Preserves the legacy all-diff-outside-scope failure check.</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>warn</code> (default)</td><td>Pass/fail remains compatible, while mixed out-of-scope paths are recorded.</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>strict</code></td><td>Fails any changed path outside plan scope plus <code>scope.allowExtra</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-slate-500 mt-4">Forbidden paths fail in every mode. No mode automatically reverts files.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">2. Pair the action with GitHub rulesets</h2>
+      <ul class="list-disc list-inside space-y-3 text-slate-400">
+        <li><strong class="text-slate-200">Required check:</strong> select the exact workflow check name, and require branches to be up to date for strict merge gating.</li>
+        <li><strong class="text-slate-200">Required reviewers:</strong> add organization team approvals for sensitive path patterns such as <code>.github/hooks/**</code> and <code>docs/plans/**</code>.</li>
+        <li><strong class="text-slate-200">Signed commits:</strong> require signed commits when the repository policy supports it; remember that the test merge checks all commits introduced by a PR.</li>
+        <li><strong class="text-slate-200">Restrict file paths:</strong> on supported private/internal organization repositories, use narrow push-rule patterns and narrow bypass identities. This rule is repository-wide, not branch-specific.</li>
+      </ul>
+      <div class="rounded-xl border border-amber-500/25 bg-amber-500/[0.05] p-4 mt-6">
+        <p class="text-sm text-slate-300">Restrict-file-paths availability and required-reviewer behavior depend on repository ownership and hosting. On public or user-owned repositories, use the required-check and review recipes rather than trying to recreate a push rule.</p>
+      </div>
+    </section>
+
+    <section id="least-privilege" class="mb-12 scroll-mt-24">
+      <h2 class="text-2xl font-bold text-white mb-4">3. Enforce least privilege at the MCP client</h2>
+      <p class="mb-4">All 107 tools carry conservative <code>title</code>, <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>openWorldHint</code>, and known <code>idempotentHint</code> annotations. These hints improve disclosure and selection; Plan Forge never uses them as authorization.</p>
+
+      <h3 class="text-lg font-semibold text-white mt-6 mb-3">Workspace <code>.mcp.json</code> allowlist</h3>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>{
+  "mcpServers": {
+    "plan-forge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["pforge-mcp/server.mjs"],
+      "tools": [
+        "forge_github_status",
+        "forge_diff_stats",
+        "forge_search",
+        "forge_timeline",
+        "forge_audit_export",
+        "forge_hallmark_show",
+        "forge_hallmark_verify"
+      ]
+    }
+  }
+}</code></pre>
+
+      <h3 class="text-lg font-semibold text-white mt-6 mb-3">Copilot CLI controls</h3>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>copilot \
+  --available-tools='read,grep,glob,plan-forge(forge_search),plan-forge(forge_timeline)' \
+  --deny-tool='write,plan-forge(forge_run_plan),plan-forge(forge_abort)'</code></pre>
+      <p class="text-sm text-slate-400 mt-3"><code>--available-tools</code> removes unlisted choices. <code>--deny-tool</code> takes precedence and can be used without replacing the default set.</p>
+
+      <h3 class="text-lg font-semibold text-white mt-6 mb-3">Managed VS Code approval policy</h3>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>{
+  "permissions": {
+    "deny": ["Shell (/^git\\s+push\\b/)"],
+    "ask": ["Shell (/^git\\s+(commit|tag)\\b/)"]
+  }
+}</code></pre>
+      <p class="text-sm text-slate-500 mt-3">Managed precedence is <code>deny &gt; ask &gt; allow</code>. Test the effective policy with a non-production account before fleet rollout.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">4. Preserve the Copilot host boundary</h2>
+      <p class="text-slate-400">Repository hooks in Copilot CLI prompt mode run only in a trusted folder. Plan Forge does not silently pass <code>--trust-folder</code>. Worker permission policy, scope checks, and gates remain independent of the host hook.</p>
+      <div class="mt-6 flex flex-wrap gap-3 text-sm">
+        <a href="../manual/writing-plans.html#scope-enforcement" class="text-forge-400 hover:underline">Plan permission and scope policy</a>
+        <a href="../manual/customization.html#hooks-copilot-session" class="text-forge-400 hover:underline">Hook contract</a>
+        <a href="../manual/copilot-integration.html#copilot-host-contract" class="text-forge-400 hover:underline">Copilot host contract</a>
+      </div>
+    </section>
+
+    <footer class="border-t border-slate-800 pt-6 text-sm text-slate-500">
+      Source: <a href="https://github.com/srnichols/plan-forge/blob/master/docs/integrations/github-rulesets.md" class="text-forge-400 hover:underline">github-rulesets.md on GitHub</a>. Verified 2026-12-08; re-check GitHub Preview/GA labels before turning a recipe into mandatory policy.
+    </footer>
+  </main>
+</body>
+</html>

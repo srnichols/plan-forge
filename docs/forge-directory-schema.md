@@ -2,7 +2,7 @@
 
 > **Version**: 2.1
 > **Last Updated**: 2026-12-08
-> **Reflects**: Plan Forge v3.35.x. The `.forge.json` keys, the run-directory file list and the state-file lists were checked against the code that writes them: `pforge-mcp/capabilities/schemas.mjs` (config), `pforge-mcp/orchestrator/` and `pforge-mcp/telemetry.mjs` (run artifacts), `pforge-mcp/memory.mjs` (state files). The JSON examples for `run.json`, `slice-N.json`, `summary.json` and `cost-history.json` are illustrative and were not re-derived field by field.
+> **Reflects**: Plan Forge v3.36.x. The `.forge.json` keys, the run-directory file list and the state-file lists were checked against the code that writes them: `pforge-mcp/capabilities/schemas.mjs` (config), `pforge-mcp/orchestrator/` and `pforge-mcp/telemetry.mjs` (run artifacts), `pforge-mcp/memory.mjs` (state files). The JSON examples for `run.json`, `slice-N.json`, `summary.json` and `cost-history.json` are illustrative and were not re-derived field by field.
 
 This document defines every file and directory under `.forge/`, their format, which tool creates them, and their purpose.
 
@@ -20,7 +20,7 @@ This document defines every file and directory under `.forge/`, their format, wh
 ```json
 {
   "pipelineVersion": "2.0",
-  "templateVersion": "3.35.9",
+  "templateVersion": "3.36.1",
   "preset": "typescript",
   "agents": ["claude", "cursor", "codex"],
   "modelRouting": {

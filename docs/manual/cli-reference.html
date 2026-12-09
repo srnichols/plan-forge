@@ -96,6 +96,9 @@
             <tr><td>Run with multi-model consensus</td><td><code>pforge run-plan &lt;plan&gt; --quorum=auto</code></td><td>High-stakes feature; complex slices</td></tr>
             <tr><td>Resume after a failed slice</td><td><code>pforge run-plan &lt;plan&gt; --resume-from N</code></td><td>You fixed slice N&minus;1's failure</td></tr>
             <tr><td>Co-pilot mode (you code, gates check)</td><td><code>pforge run-plan &lt;plan&gt; --assisted</code></td><td>You want to write the code yourself</td></tr>
+            <tr><td>Compare cost per accepted slice</td><td><a href="#cost"><code>pforge cost --scorecard</code></a></td><td>After several verified runs</td></tr>
+            <tr><td>Export an evaluation dataset offline</td><td><a href="#eval-export"><code>pforge eval export</code></a></td><td>You want Foundry-compatible outcome rows without network egress</td></tr>
+            <tr><td>Register or evaluate in Foundry</td><td><a href="#foundry"><code>pforge foundry ...</code></a></td><td>Only after explicit opt-in and content decision</td></tr>
 
             <tr><td colspan="3" class="bg-slate-900/40 text-xs font-bold text-slate-500 uppercase tracking-wider">Troubleshooting</td></tr>
             <tr><td>Investigate a failing slice</td><td><a href="#diagnose"><code>pforge diagnose &lt;file&gt;</code></a></td><td>Slice failed and you don't know why</td></tr>
@@ -451,6 +454,67 @@ forge_diagnose({ file: "src/auth/token-validator.ts", models: "grok-4.20-0309-no
           </table>
 
           <p class="text-sm text-slate-500 mt-2">Results written to: <code>.forge/runs/&lt;timestamp&gt;/</code>. Also available as: <code>forge_run_plan</code> MCP tool.</p>
+        </div>
+
+        <!-- ─── cost ─── -->
+        <div class="cmd-ref" id="cost">
+          <div class="cmd-ref-title">pforge cost [--scorecard] [--runs &lt;n&gt;]</div>
+          <div class="cmd-ref-desc">Print provider-billable spend or an outcome-aware scorecard for recent accepted slices. Use the scorecard to compare cost per verified successful outcome rather than token price alone.</div>
+          <table class="manual-table">
+            <thead><tr><th>Flag</th><th>Default</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>--scorecard</code></td><td>off</td><td>Show acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration grouped by model or worker.</td></tr>
+              <tr><td><code>--runs &lt;n&gt;</code></td><td>bounded recent set</td><td>Limit how many recent completed runs contribute to the scorecard.</td></tr>
+            </tbody>
+          </table>
+          <div class="cmd-block">
+            <div class="cmd-block-header"><span>Outcome economics</span><button class="cmd-copy-btn">Copy</button></div>
+            <pre><code>pforge cost
+pforge cost --scorecard
+pforge cost --scorecard --runs 20</code></pre>
+          </div>
+          <p class="text-sm text-slate-500">Also available as <code>forge_cost_report</code>. Missing provider usage remains <code>null</code>; it is never fabricated as zero.</p>
+        </div>
+
+        <!-- ─── eval export ─── -->
+        <div class="cmd-ref" id="eval-export">
+          <div class="cmd-ref-title">pforge eval export</div>
+          <div class="cmd-ref-desc">Create one offline Foundry-compatible JSONL outcome row per slice. The default is metadata-only and makes no network call.</div>
+          <table class="manual-table">
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>--run &lt;id&gt;</code></td><td>Run to export; <code>latest</code> is supported.</td></tr>
+              <tr><td><code>--out &lt;path&gt;</code></td><td>Workspace-local output file. Omit it to print JSONL to stdout.</td></tr>
+              <tr><td><code>--include-content</code></td><td>Explicitly include independently redacted and truncated plan-derived <code>query</code> and completed <code>response</code> fields.</td></tr>
+            </tbody>
+          </table>
+          <div class="cmd-block">
+            <div class="cmd-block-header"><span>Offline export</span><button class="cmd-copy-btn">Copy</button></div>
+            <pre><code>pforge eval export --run latest --out .forge/evals/latest.jsonl
+pforge eval export --run latest --include-content</code></pre>
+          </div>
+          <p class="text-sm text-slate-500">See <a href="../integrations/foundry-evaluations.html">Foundry Evaluation Datasets</a> for the row schema and manual-upload path.</p>
+        </div>
+
+        <!-- ─── foundry ─── -->
+        <div class="cmd-ref" id="foundry">
+          <div class="cmd-ref-title">pforge foundry &lt;register|eval&gt;</div>
+          <div class="cmd-ref-desc">Optional Microsoft Foundry project operations. Disabled unless <code>foundry.enabled: true</code>; adapters are lazy and unavailable services never produce a false pass.</div>
+          <div class="cmd-block">
+            <div class="cmd-block-header"><span>Registration and advisory evaluation</span><button class="cmd-copy-btn">Copy</button></div>
+            <pre><code># Preview by default
+pforge foundry register
+pforge foundry register --dry-run
+
+# Registration mutation
+pforge foundry register --apply
+
+# Explicit content egress for evaluation
+pforge foundry eval --run latest --include-content
+pforge foundry eval --run latest --include-content --fail-on-fail</code></pre>
+          </div>
+          <p class="text-sm text-slate-400">Without <code>--include-content</code>, evaluation returns <code>Skipped</code> before reading content or making a request. Registration can return <code>DryRun</code> or <code>Registered</code>; configuration, credential, timeout, and service errors return <code>Unavailable</code>. <code>--fail-on-fail</code> is required if failed evaluation rows should make the command exit non-zero.</p>
+          <p class="text-sm text-slate-500">Authentication uses <code>FOUNDRY_ACCESS_TOKEN</code> or optional lazy <code>@azure/identity</code>; credentials are not echoed.</p>
         </div>
 
         <!-- ─── smith ─── -->

@@ -1,12 +1,12 @@
 {
   "_comment": "Single source of truth for Plan Forge statistics cited across the docs. Update this first, then run scripts/check-metrics.ps1 (or .sh) to find any surface that still shows stale numbers. DO NOT template-inject this file into HTML — the goal is detection, not generation. Bump values here whenever a release changes them.",
-  "_updated": "2026-11-21",
-  "_updatedFor": "v3.35.9",
+  "_updated": "2026-12-09",
+  "_updatedFor": "v3.36.1",
 
-  "version": "3.35.9",
-  "_testsNote": "testsPassing is the pforge-mcp vitest result of the validate.yml CI run on planning/main, 2026-11-04 ('vitest result: 10553 passed, 0 failed'); pforge-master and pforge-sdk are not included. Public pages round it down to '10,500+'.",
-  "testsPassing": 10553,
-  "testsTotal": 10553,
+  "version": "3.36.1",
+  "_testsNote": "testsPassing is the full Phase-63 pforge-mcp vitest run on 2026-12-09 ('552 files, 11146 passed, 28 skipped'); pforge-master and pforge-sdk are not included. Public pages round it down to '11,000+'.",
+  "testsPassing": 11146,
+  "testsTotal": 11146,
   "phasesSelfBuilt": "55+",
   "manualRollbacks": 0,
 
@@ -42,8 +42,8 @@
   "_knownStaleAliases": {
     "_comment": "Numbers that appeared in prior versions as current-state claims and should NEVER appear in current docs. The checker flags any of these found outside of CHANGELOG.md, /memories/, and docs/V3-CAPABILITY-AUDIT.md (excluded because that doc intentionally mentions old values for forensic purposes). Do NOT add version strings here that are also used as 'feature shipped at vX' annotations throughout the manual — the regex matcher can't distinguish historical badges from current-version claims.",
     "mcpTools": [18, 34, 36, 43, 52, 65, 67, 69, 84, 88, 89, 91, 93, 102, 104, 105, 106],
-    "dashboardTabs": [15],
-    "testsPassing": [103, 2470, 2478, 2486, 2627, 3167, 3169, 3277, 3285, 3963, 7947],
+    "dashboardTabs": [15, 37, 38],
+    "testsPassing": [103, 2470, 2478, 2486, 2627, 3167, 3169, 3277, 3285, 3963, 7947, 10553],
     "agents": [14, 17, 18, 19],
     "skills": [11, 12, 13],
     "manualChapters": [17, 18, 19],

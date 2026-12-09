@@ -125,7 +125,7 @@ See [docs/plans/examples/plan-forge-validate.yml](docs/plans/examples/plan-forge
 ```bash
 cd pforge-mcp && npm install
 ```
-This enables the `forge_*` tools (`forge_smith`, `forge_sweep`, `forge_diff`, `forge_analyze`, `forge_diagnose`, `forge_run_plan`, `forge_cost_report`, `forge_capabilities`, `forge_watch`, `forge_watch_live`, etc.) as native MCP functions. The setup script already generated `.vscode/mcp.json` and `.claude/mcp.json` configs — `npm install` is the only manual step.
+This enables the `forge_*` tools (`forge_smith`, `forge_sweep`, `forge_diff`, `forge_analyze`, `forge_diagnose`, `forge_run_plan`, `forge_cost_report`, `forge_capabilities`, `forge_watch`, `forge_watch_live`, etc.) as native MCP functions. Setup additively generated `.vscode/mcp.json`, `.claude/mcp.json`, and the portable root `.mcp.json` while preserving existing servers; `npm install` is the only manual step.
 
 **Copilot cloud agent setup** — If the target project will be worked on by the Copilot cloud agent (GitHub Issues → automated PR), add the environment setup file:
 ```bash

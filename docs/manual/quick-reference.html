@@ -41,6 +41,9 @@
           <tr><td><code>pforge analyze &lt;plan&gt;</code></td><td>Consistency scoring (0–100)</td></tr>
           <tr><td><code>forge_diagnose({ file })</code> <span class="text-xs text-slate-500">(MCP tool)</span></td><td>Multi-model bug investigation</td></tr>
           <tr><td><code>pforge run-plan &lt;plan&gt;</code></td><td>Execute plan (auto/assisted/estimate)</td></tr>
+          <tr><td><code>pforge cost --scorecard</code></td><td>Acceptance, first-pass, retry, gate-failure, cost-per-accepted-slice, and duration outcome rollup</td></tr>
+          <tr><td><code>pforge eval export --run latest</code></td><td>Offline Foundry-compatible JSONL outcome export</td></tr>
+          <tr><td><code>pforge foundry register|eval</code></td><td>Optional dry-run registration and advisory evaluation; disabled by default</td></tr>
           <tr><td><code>pforge audit-loop [--auto]</code></td><td>Run closed-loop drain. Off by default; opt-in via <code>.forge.json#audit</code>.</td></tr>
           <tr><td><code>pforge timeline [--source X --window 24h]</code></td><td>Unified chronological view across 9 sources</td></tr>
           <tr><td><code>pforge ext search|add|list|remove</code></td><td>Extension management</td></tr>
@@ -87,11 +90,14 @@
           <tr><td><code>.github/agents/*.agent.md</code></td><td>Reviewer agents (19 total)</td></tr>
           <tr><td><code>.github/prompts/step*.prompt.md</code></td><td>Pipeline prompt templates</td></tr>
           <tr><td><code>.github/skills/*/SKILL.md</code></td><td>Slash command skills (13 total)</td></tr>
-          <tr><td><code>.github/hooks/</code></td><td>Lifecycle hooks (4 files)</td></tr>
+          <tr><td><code>.mcp.json</code></td><td>Portable workspace-root MCP server config; merged without replacing existing servers</td></tr>
+          <tr><td><code>.github/hooks/plan-forge/precommit.json</code></td><td>Ordered commit-time validation chain</td></tr>
+          <tr><td><code>.github/hooks/</code></td><td>Copilot session hooks and dual-shell scripts</td></tr>
           <tr><td><code>docs/plans/DEPLOYMENT-ROADMAP.md</code></td><td>Phase tracker</td></tr>
           <tr><td><code>docs/plans/PROJECT-PRINCIPLES.md</code></td><td>Non-negotiable commitments</td></tr>
           <tr><td><code>.forge/runs/</code></td><td>Execution history, traces, logs</td></tr>
           <tr><td><code>.forge/cost-history.json</code></td><td>Aggregate cost data</td></tr>
+          <tr><td><code>.forge/evals/*.jsonl</code></td><td>Offline outcome datasets from <code>pforge eval export</code></td></tr>
         </tbody>
       </table>
 
@@ -114,6 +120,8 @@
           <tr><td><code>--resume-from N</code></td><td>run-plan</td><td>Skip completed slices</td></tr>
           <tr><td><code>--quorum</code></td><td>run-plan</td><td>Multi-model consensus</td></tr>
           <tr><td><code>--dry-run</code></td><td>most commands</td><td>Preview without executing</td></tr>
+          <tr><td><code>--include-content</code></td><td>eval export / foundry eval</td><td>Explicitly opt into redacted, truncated query/response content</td></tr>
+          <tr><td><code>--fail-on-fail</code></td><td>foundry eval</td><td>Exit non-zero when a completed evaluation has failed rows</td></tr>
           <tr><td><code>-Agent all</code></td><td>init/setup</td><td>Generate files for all AI tools</td></tr>
         </tbody>
       </table>

@@ -90,6 +90,7 @@
         <h2 id="copilot-host-contract">Copilot host contract</h2>
         <p>Setup writes the same Plan Forge MCP server into <code>.vscode/mcp.json</code>, <code>.claude/mcp.json</code>, and the workspace-root <code>.mcp.json</code>. Existing servers are preserved. The version-1 hook file accepts Copilot's PascalCase event payloads and emits a dual-shape deny so the current and legacy hosts interpret the same verdict.</p>
         <p>Repository hooks in Copilot CLI prompt mode require a trusted folder. Plan Forge documents this dependency instead of bypassing the host with an implicit <code>--trust-folder</code>. The SDK permission handler and scope enforcement still run. The Copilot SDK v2 adapter is also compatibility-only: the default dependency and routing default stay on the v1 package, while an operator-installed v2 package is normalized lazily behind the same callbacks.</p>
+        <p>Every MCP tool also declares conservative <code>title</code>, <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>openWorldHint</code>, and (where known) <code>idempotentHint</code> annotations. They improve client selection and disclosure, but are deliberately <strong>not authorization</strong>. Use a root <code>.mcp.json</code> allowlist, Copilot CLI <code>--available-tools</code>/<code>--deny-tool</code>, or managed approval rules for least privilege. See the <a href="../integrations/github-rulesets.html#least-privilege">ruleset and MCP profile recipes</a>.</p>
 
         <!-- ─── The data flow ─── -->
         <h2 id="data-flow">The data flow</h2>

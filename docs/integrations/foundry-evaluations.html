@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Microsoft Foundry Evaluation Integration — Plan Forge</title>
+  <meta name="description" content="Export Plan Forge slice outcomes offline, register an external agent, and run advisory Microsoft Foundry evaluations with explicit content egress." />
+  <link rel="canonical" href="https://planforge.software/integrations/foundry-evaluations.html" />
+  <link rel="icon" type="image/svg+xml" href="../assets/plan-forge-logo.svg" />
+  <link rel="stylesheet" href="../assets/tailwind.built.css" />
+  <link rel="stylesheet" href="../assets/shared.css" />
+</head>
+<body class="bg-slate-950 text-slate-300 min-h-screen">
+  <nav class="sticky top-0 z-50 bg-slate-950/92 backdrop-blur-md border-b border-slate-800/60">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="../index.html"><img src="../assets/plan-forge-logo.svg" alt="Plan Forge" class="h-7 w-auto" /></a>
+      <div class="flex items-center gap-5 text-sm">
+        <a href="../docs.html" class="text-slate-400 hover:text-slate-100">Documentation</a>
+        <a href="../capabilities.html#platform-alignment" class="text-slate-400 hover:text-slate-100">Capabilities</a>
+        <a href="../manual/" class="text-forge-400 hover:text-forge-300 font-semibold">Manual</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <p class="text-xs font-bold tracking-[0.18em] uppercase text-purple-400 mb-3">Integration guide · v3.36.0</p>
+    <h1 class="text-4xl font-black text-white mb-4">Microsoft Foundry Evaluation Integration</h1>
+    <p class="text-lg text-slate-400 mb-8">Plan Forge can export completed slice outcomes entirely offline, then optionally register as an external agent or run an advisory stored-response evaluation. Network operations are off by default and require explicit configuration.</p>
+
+    <div class="rounded-2xl border border-purple-500/25 bg-purple-500/[0.06] p-5 mb-10">
+      <p class="text-sm text-slate-300"><strong class="text-purple-300">Three separate decisions:</strong> export is always offline; registration requires <code>foundry.enabled: true</code> and <code>--apply</code> for mutation; evaluation requires enabled configuration plus <code>--include-content</code> before repository-derived text can leave the machine.</p>
+    </div>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">1. Export outcome rows offline</h2>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>pforge eval export --format foundry-jsonl --run latest \
+  --out .forge/evals/latest.jsonl
+
+# Explicitly add redacted and truncated query/response content
+pforge eval export --run latest \
+  --out .forge/evals/latest-with-content.jsonl \
+  --include-content</code></pre>
+      <p class="text-sm text-slate-400 mt-4">Without <code>--include-content</code>, rows contain verification and economics metadata only. With it, <code>query</code> comes from the completed slice's plan tasks and <code>response</code> comes from the last attempt's stored stdout. Plan Forge never exports the assembled worker prompt because that prompt is not stored in run artifacts.</p>
+      <div class="overflow-x-auto mt-6">
+        <table class="w-full text-sm border-collapse">
+          <thead><tr class="border-b border-slate-700 text-left"><th class="py-2 pr-4">Field group</th><th class="py-2">Included fields</th></tr></thead>
+          <tbody class="text-slate-400">
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">Lineage</td><td><code>run_id</code>, <code>slice</code>, <code>model</code>, <code>routing_source</code></td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">Verification</td><td><code>gate_passed</code>, <code>retries</code>, <code>scope_violations</code>, <code>files_changed</code></td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">Economics</td><td><code>cost_usd</code>, <code>duration_ms</code></td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4">Explicit content</td><td><code>query</code>, <code>query_source</code>, <code>response</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">2. Enable the optional project adapter</h2>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>{
+  "foundry": {
+    "enabled": true,
+    "projectEndpoint": "https://RESOURCE.services.ai.azure.com/api/projects/PROJECT",
+    "evaluationModel": "gpt-5-mini"
+  },
+  "telemetry": {
+    "agentId": "plan-forge/my-project"
+  }
+}</code></pre>
+      <p class="text-sm text-slate-400 mt-4">Authentication prefers <code>FOUNDRY_ACCESS_TOKEN</code>. Otherwise Plan Forge lazily asks optional <code>@azure/identity</code> for a token on <code>https://ai.azure.com/.default</code>. Tokens are never copied into output, previews, logs, or events.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">3. Register as an external agent</h2>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code># Preview by default; no network request
+pforge foundry register
+pforge foundry register --dry-run
+
+# Only registration mutation path
+pforge foundry register --apply</code></pre>
+      <p class="text-sm text-slate-400 mt-4">The request uses the native v1 endpoint and <code>ExternalAgents=V1Preview</code>. The external definition carries the configured <code>otel_agent_id</code>; traces correlate only when the top-level <code>invoke_agent</code> span emits the same <code>gen_ai.agent.id</code>. Registration is metadata-only: Foundry does not host, proxy, or invoke Plan Forge.</p>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">4. Run an advisory evaluation</h2>
+      <pre class="bg-slate-900 border border-slate-700/50 rounded-xl p-5 overflow-x-auto text-sm"><code>pforge foundry eval --run latest --include-content
+
+# Make failed completed rows affect the CLI exit
+pforge foundry eval --run latest --include-content --fail-on-fail</code></pre>
+      <p class="text-sm text-slate-400 mt-4">Plan Forge creates a stored-response <code>builtin.coherence</code> evaluation, submits inline JSONL, polls to completion, and maps row-level pass/fail labels. Without <code>--include-content</code>, the command returns <code>Skipped</code> before reading content or making a request.</p>
+      <div class="overflow-x-auto mt-6">
+        <table class="w-full text-sm border-collapse">
+          <thead><tr class="border-b border-slate-700 text-left"><th class="py-2 pr-4">Status</th><th class="py-2 pr-4">Meaning</th><th class="py-2">Default exit</th></tr></thead>
+          <tbody class="text-slate-400">
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>DryRun</code></td><td class="pr-4">Redacted request preview; no network call.</td><td>0</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>Registered</code></td><td class="pr-4">External-agent record created.</td><td>0</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>Skipped</code></td><td class="pr-4">No content flag or no rows; no egress.</td><td>0</td></tr>
+            <tr class="border-b border-slate-800"><td class="py-3 pr-4"><code>Completed</code></td><td class="pr-4">Evaluation completed; quality failures remain advisory.</td><td>0</td></tr>
+            <tr><td class="py-3 pr-4"><code>Unavailable</code></td><td class="pr-4">Configuration, auth, timeout, HTTP, or service failure.</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-white mb-4">What this integration is not</h2>
+      <ul class="list-disc list-inside space-y-3 text-slate-400">
+        <li>It is not an Agent Optimizer training dataset or automatic tuning workflow.</li>
+        <li>It does not make Foundry host, proxy, or invoke Plan Forge.</li>
+        <li>It does not export full worker prompts or send content without the explicit flag.</li>
+        <li>It does not turn an unavailable external service into a pass.</li>
+      </ul>
+    </section>
+
+    <footer class="border-t border-slate-800 pt-6 text-sm text-slate-500">
+      Source: <a href="https://github.com/srnichols/plan-forge/blob/master/docs/integrations/foundry-evaluations.md" class="text-forge-400 hover:underline">foundry-evaluations.md on GitHub</a> · Full evaluator mapping and Microsoft Learn references remain in the Markdown source.
+    </footer>
+  </main>
+</body>
+</html>

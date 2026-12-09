@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Plan Forge Manual — Complete Offline Edition</title>
-  <meta name="description" content="Plan Forge Manual — complete single-page offline edition. 79 chapters and appendices. Generated 2026-12-09 01:55:58 UTC." />
+  <meta name="description" content="Plan Forge Manual — complete single-page offline edition. 79 chapters and appendices. Generated 2026-12-09 04:41:21 UTC." />
   <meta name="generator" content="Plan Forge export.mjs" />
   <link rel="icon" type="image/svg+xml" href="../assets/plan-forge-logo.svg" />
   <link rel="stylesheet" href="../assets/tailwind.built.css" />
@@ -124,8 +124,8 @@
   <h1>📚 Plan Forge Manual</h1>
   <p class="export-subtitle">Complete offline edition &mdash; 79 chapters &amp; appendices</p>
   <p class="export-meta">
-    Generated 2026-12-09 01:55:58 UTC
-    &middot; content hash <code>adff4ebf86651fe0</code>
+    Generated 2026-12-09 04:41:21 UTC
+    &middot; content hash <code>10e52b55e2e06378</code>
     &middot; vv3.6.2
     &middot; <a href="https://planforge.software/" rel="noopener">Main site ↗</a>
     &middot; <a href="index.html">Online version ↗</a>
@@ -3463,7 +3463,7 @@ Session 4 (Ship)            → The AI committed, updated docs, captured lessons
 
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Chapter 7</div>
         <h1>The Dashboard</h1>
-        <p class="text-lg text-slate-400 mb-8">37 tabs across 4 top-level groups (Forge / LiveGuard / Forge-Master / Settings). Real-time execution monitoring, cost tracking, session replay, one-click actions, watcher live feed, and LiveGuard health.</p>
+        <p class="text-lg text-slate-400 mb-8">25 tabs across 4 top-level groups (Forge / LiveGuard / Forge-Master / Settings). Real-time execution monitoring, cost tracking, session replay, one-click actions, watcher live feed, and LiveGuard health.</p>
 
         <!-- ─── Starting ─── -->
         <h2 id="starting">Starting the Dashboard</h2>
@@ -3486,7 +3486,7 @@ node pforge-mcp/server.mjs --dashboard-only</code></pre>
 
         <!-- ─── Tab Categories overview ─── -->
         <h2 id="tab-overview">Tab Categories</h2>
-        <p>The dashboard groups its tabs into <strong>4 top-level groups</strong> (Forge / LiveGuard / Forge-Master / Settings). Knowing which group a tab lives in is the fastest way to find what you're looking for, especially across the 37 tabs total. Click a group tab in the top nav to expose its sub-tabs.</p>
+        <p>The dashboard groups its tabs into <strong>4 top-level groups</strong> (Forge / LiveGuard / Forge-Master / Settings). Knowing which group a tab lives in is the fastest way to find what you're looking for, especially across the 25 tabs total. Click a group tab in the top nav to expose its sub-tabs.</p>
 
         <div class="overflow-x-auto mb-4">
           <table class="text-sm w-full">
@@ -4406,6 +4406,9 @@ node pforge-mcp/server.mjs --dashboard-only</code></pre>
             <tr><td>Run with multi-model consensus</td><td><code>pforge run-plan &lt;plan&gt; --quorum=auto</code></td><td>High-stakes feature; complex slices</td></tr>
             <tr><td>Resume after a failed slice</td><td><code>pforge run-plan &lt;plan&gt; --resume-from N</code></td><td>You fixed slice N&minus;1's failure</td></tr>
             <tr><td>Co-pilot mode (you code, gates check)</td><td><code>pforge run-plan &lt;plan&gt; --assisted</code></td><td>You want to write the code yourself</td></tr>
+            <tr><td>Compare cost per accepted slice</td><td><a href="#cost"><code>pforge cost --scorecard</code></a></td><td>After several verified runs</td></tr>
+            <tr><td>Export an evaluation dataset offline</td><td><a href="#eval-export"><code>pforge eval export</code></a></td><td>You want Foundry-compatible outcome rows without network egress</td></tr>
+            <tr><td>Register or evaluate in Foundry</td><td><a href="#foundry"><code>pforge foundry ...</code></a></td><td>Only after explicit opt-in and content decision</td></tr>
 
             <tr><td colspan="3" class="bg-slate-900/40 text-xs font-bold text-slate-500 uppercase tracking-wider">Troubleshooting</td></tr>
             <tr><td>Investigate a failing slice</td><td><a href="#diagnose"><code>pforge diagnose &lt;file&gt;</code></a></td><td>Slice failed and you don't know why</td></tr>
@@ -4761,6 +4764,67 @@ forge_diagnose({ file: "src/auth/token-validator.ts", models: "grok-4.20-0309-no
           </table>
 
           <p class="text-sm text-slate-500 mt-2">Results written to: <code>.forge/runs/&lt;timestamp&gt;/</code>. Also available as: <code>forge_run_plan</code> MCP tool.</p>
+        </div>
+
+        <!-- ─── cost ─── -->
+        <div class="cmd-ref" id="cost">
+          <div class="cmd-ref-title">pforge cost [--scorecard] [--runs &lt;n&gt;]</div>
+          <div class="cmd-ref-desc">Print provider-billable spend or an outcome-aware scorecard for recent accepted slices. Use the scorecard to compare cost per verified successful outcome rather than token price alone.</div>
+          <table class="manual-table">
+            <thead><tr><th>Flag</th><th>Default</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>--scorecard</code></td><td>off</td><td>Show acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration grouped by model or worker.</td></tr>
+              <tr><td><code>--runs &lt;n&gt;</code></td><td>bounded recent set</td><td>Limit how many recent completed runs contribute to the scorecard.</td></tr>
+            </tbody>
+          </table>
+          <div class="cmd-block">
+            <div class="cmd-block-header"><span>Outcome economics</span><button class="cmd-copy-btn">Copy</button></div>
+            <pre><code>pforge cost
+pforge cost --scorecard
+pforge cost --scorecard --runs 20</code></pre>
+          </div>
+          <p class="text-sm text-slate-500">Also available as <code>forge_cost_report</code>. Missing provider usage remains <code>null</code>; it is never fabricated as zero.</p>
+        </div>
+
+        <!-- ─── eval export ─── -->
+        <div class="cmd-ref" id="eval-export">
+          <div class="cmd-ref-title">pforge eval export</div>
+          <div class="cmd-ref-desc">Create one offline Foundry-compatible JSONL outcome row per slice. The default is metadata-only and makes no network call.</div>
+          <table class="manual-table">
+            <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>--run &lt;id&gt;</code></td><td>Run to export; <code>latest</code> is supported.</td></tr>
+              <tr><td><code>--out &lt;path&gt;</code></td><td>Workspace-local output file. Omit it to print JSONL to stdout.</td></tr>
+              <tr><td><code>--include-content</code></td><td>Explicitly include independently redacted and truncated plan-derived <code>query</code> and completed <code>response</code> fields.</td></tr>
+            </tbody>
+          </table>
+          <div class="cmd-block">
+            <div class="cmd-block-header"><span>Offline export</span><button class="cmd-copy-btn">Copy</button></div>
+            <pre><code>pforge eval export --run latest --out .forge/evals/latest.jsonl
+pforge eval export --run latest --include-content</code></pre>
+          </div>
+          <p class="text-sm text-slate-500">See <a href="../integrations/foundry-evaluations.html">Foundry Evaluation Datasets</a> for the row schema and manual-upload path.</p>
+        </div>
+
+        <!-- ─── foundry ─── -->
+        <div class="cmd-ref" id="foundry">
+          <div class="cmd-ref-title">pforge foundry &lt;register|eval&gt;</div>
+          <div class="cmd-ref-desc">Optional Microsoft Foundry project operations. Disabled unless <code>foundry.enabled: true</code>; adapters are lazy and unavailable services never produce a false pass.</div>
+          <div class="cmd-block">
+            <div class="cmd-block-header"><span>Registration and advisory evaluation</span><button class="cmd-copy-btn">Copy</button></div>
+            <pre><code># Preview by default
+pforge foundry register
+pforge foundry register --dry-run
+
+# Registration mutation
+pforge foundry register --apply
+
+# Explicit content egress for evaluation
+pforge foundry eval --run latest --include-content
+pforge foundry eval --run latest --include-content --fail-on-fail</code></pre>
+          </div>
+          <p class="text-sm text-slate-400">Without <code>--include-content</code>, evaluation returns <code>Skipped</code> before reading content or making a request. Registration can return <code>DryRun</code> or <code>Registered</code>; configuration, credential, timeout, and service errors return <code>Unavailable</code>. <code>--fail-on-fail</code> is required if failed evaluation rows should make the command exit non-zero.</p>
+          <p class="text-sm text-slate-500">Authentication uses <code>FOUNDRY_ACCESS_TOKEN</code> or optional lazy <code>@azure/identity</code>; credentials are not echoed.</p>
         </div>
 
         <!-- ─── smith ─── -->
@@ -6264,6 +6328,10 @@ forge_run_plan({ plan: "docs/plans/Phase-1.md", resumeFrom: 3 })</code></pre>
         <strong>Discovery first</strong>: Call <code>forge_capabilities</code> before anything else, it returns the full live API surface including tool schemas, config options, available extensions, and per-tool error codes. Always authoritative.
       </div>
 
+      <div class="callout callout-info">
+        <strong>MCP annotations are advisory.</strong> All 107 tools expose conservative title, read-only, destructive, open-world, and known-idempotency hints. GitHub Copilot code review can use the read-only hint when deciding what to invoke, but Plan Forge never treats annotations as authorization. Enforce least privilege with client tool lists and approval rules; the <a href="../integrations/github-rulesets.html#least-privilege">managed-profile recipes</a> show the supported patterns.
+      </div>
+
       <!-- Core (Smelt + Forge stations + cross-cutting) -->
       <h3 id="tools-core">Core &mdash; Execution, Diagnosis, Skills, Cost, Memory <span class="text-amber-400 text-sm font-normal">(37 tools)</span></h3>
       <p>Everything that powers the Smelt and Forge stations plus the cross-cutting surfaces (skills, memory, cost, search, review queue, notifications, image generation, meta-bug filing).</p>
@@ -6295,7 +6363,7 @@ forge_run_plan({ plan: "docs/plans/Phase-1.md", resumeFrom: 3 })</code></pre>
           <tr><td><code>forge_search</code></td><td>Cross-artifact search across plans, runs, bugs, memory</td></tr>
 
           <tr><td colspan="2" class="bg-slate-900/40 text-xs font-bold text-slate-500 uppercase tracking-wider">Cost &amp; performance</td></tr>
-          <tr><td><code>forge_cost_report</code></td><td>Cost tracking: total spend, per-model breakdown, monthly trend. <strong>Authoritative source</strong> for actual spend.</td></tr>
+          <tr><td><code>forge_cost_report</code></td><td>Cost tracking and verified-outcome scorecard: total spend, per-model breakdown, monthly trend, acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration. <strong>Authoritative source</strong> for actual spend and completed-run economics.</td></tr>
           <tr><td><code>forge_timeline</code></td><td>Unified chronological view of runs, incidents, bugs, deploys, fm-turns, crucible events. 9 sources.</td></tr>
           <tr><td><code>forge_home_snapshot</code></td><td>Snapshot of the &ldquo;home&rdquo; dashboard tile state, aggregate health surface</td></tr>
 
@@ -10108,6 +10176,7 @@ open → noise       (classifier ruled it a false positive)</code></pre>
         <h2 id="copilot-host-contract">Copilot host contract</h2>
         <p>Setup writes the same Plan Forge MCP server into <code>.vscode/mcp.json</code>, <code>.claude/mcp.json</code>, and the workspace-root <code>.mcp.json</code>. Existing servers are preserved. The version-1 hook file accepts Copilot's PascalCase event payloads and emits a dual-shape deny so the current and legacy hosts interpret the same verdict.</p>
         <p>Repository hooks in Copilot CLI prompt mode require a trusted folder. Plan Forge documents this dependency instead of bypassing the host with an implicit <code>--trust-folder</code>. The SDK permission handler and scope enforcement still run. The Copilot SDK v2 adapter is also compatibility-only: the default dependency and routing default stay on the v1 package, while an operator-installed v2 package is normalized lazily behind the same callbacks.</p>
+        <p>Every MCP tool also declares conservative <code>title</code>, <code>readOnlyHint</code>, <code>destructiveHint</code>, <code>openWorldHint</code>, and (where known) <code>idempotentHint</code> annotations. They improve client selection and disclosure, but are deliberately <strong>not authorization</strong>. Use a root <code>.mcp.json</code> allowlist, Copilot CLI <code>--available-tools</code>/<code>--deny-tool</code>, or managed approval rules for least privilege. See the <a href="../integrations/github-rulesets.html#least-privilege">ruleset and MCP profile recipes</a>.</p>
 
         <!-- ─── The data flow ─── -->
         <h2 id="data-flow">The data flow</h2>
@@ -11364,7 +11433,14 @@ pforge cost-report --since=30d --json | jq '.byModel'</code></pre>
           <tr><td><strong>Diff Classifier</strong></td><td>The <code>forge_diff_classify</code> MCP tool that scans staged git diffs for security and quality issues.</td></tr>
           <tr><td><strong>Plan Lock Hash</strong></td><td>SHA-256 hash stored in <code>lockHash</code> frontmatter; the orchestrator refuses to run if the plan body has drifted.</td></tr>
           <tr><td><strong>Tool Denylist</strong></td><td>The <code>tools.deny</code> frontmatter field that strips listed MCP tools from the worker's session.</td></tr>
-          <tr><td><strong>Network Allowlist</strong></td><td>The <code>network.allowed</code> frontmatter field listing permitted hosts for outbound connections (currently log-only).</td></tr>
+          <tr><td><strong>Network Allowlist</strong></td><td>The <code>network.allowed</code> frontmatter field listing permitted hosts for outbound connections. The proxy logs those hosts by default and blocks unlisted hosts when <code>network.enforce: true</code>.</td></tr>
+          <tr><td><strong>Permission Decision</strong></td><td>A bounded, content-free event recording the SDK verdict for a URL or MCP request and the reason. It never contains the full URL, prompt, command, request body, or secret.</td></tr>
+          <tr><td><strong>Scope Enforcement</strong></td><td>The <code>scope.enforce</code> modes for changed paths: <code>off</code>, <code>warn</code>, or <code>strict</code>. Forbidden paths fail in every mode; Plan Forge never auto-reverts a file.</td></tr>
+          <tr><td><strong>Routing Record</strong></td><td>A bounded explanation attached to a slice result: chosen model, routing source, reason, and at most eight considered candidates.</td></tr>
+          <tr><td><strong>Outcome Scorecard</strong></td><td>The rollup exposed by <code>pforge cost --scorecard</code>: acceptance, first-pass success, retries, gate failures, cost per accepted slice, and median duration.</td></tr>
+          <tr><td><strong>Local Provider</strong></td><td>An explicitly selected <code>local/&lt;model&gt;</code> OpenAI-compatible endpoint for review, analysis, and quorum dry-run work; never a slice-writing worker.</td></tr>
+          <tr><td><strong>MCP Tool Annotation</strong></td><td>Advisory metadata describing title, read-only, destructive, open-world, and idempotency characteristics. It informs clients but does not grant or deny execution.</td></tr>
+          <tr><td><strong>Foundry Evaluation Export</strong></td><td>Offline JSONL containing completed slice outcomes. Repository-derived <code>query</code>/<code>response</code> content is included only with <code>--include-content</code>.</td></tr>
         </tbody>
       </table>
 
@@ -11410,6 +11486,9 @@ pforge cost-report --since=30d --json | jq '.byModel'</code></pre>
           <tr><td><code>pforge analyze &lt;plan&gt;</code></td><td>Consistency scoring (0–100)</td></tr>
           <tr><td><code>forge_diagnose({ file })</code> <span class="text-xs text-slate-500">(MCP tool)</span></td><td>Multi-model bug investigation</td></tr>
           <tr><td><code>pforge run-plan &lt;plan&gt;</code></td><td>Execute plan (auto/assisted/estimate)</td></tr>
+          <tr><td><code>pforge cost --scorecard</code></td><td>Acceptance, first-pass, retry, gate-failure, cost-per-accepted-slice, and duration outcome rollup</td></tr>
+          <tr><td><code>pforge eval export --run latest</code></td><td>Offline Foundry-compatible JSONL outcome export</td></tr>
+          <tr><td><code>pforge foundry register|eval</code></td><td>Optional dry-run registration and advisory evaluation; disabled by default</td></tr>
           <tr><td><code>pforge audit-loop [--auto]</code></td><td>Run closed-loop drain. Off by default; opt-in via <code>.forge.json#audit</code>.</td></tr>
           <tr><td><code>pforge timeline [--source X --window 24h]</code></td><td>Unified chronological view across 9 sources</td></tr>
           <tr><td><code>pforge ext search|add|list|remove</code></td><td>Extension management</td></tr>
@@ -11456,11 +11535,14 @@ pforge cost-report --since=30d --json | jq '.byModel'</code></pre>
           <tr><td><code>.github/agents/*.agent.md</code></td><td>Reviewer agents (19 total)</td></tr>
           <tr><td><code>.github/prompts/step*.prompt.md</code></td><td>Pipeline prompt templates</td></tr>
           <tr><td><code>.github/skills/*/SKILL.md</code></td><td>Slash command skills (13 total)</td></tr>
-          <tr><td><code>.github/hooks/</code></td><td>Lifecycle hooks (4 files)</td></tr>
+          <tr><td><code>.mcp.json</code></td><td>Portable workspace-root MCP server config; merged without replacing existing servers</td></tr>
+          <tr><td><code>.github/hooks/plan-forge/precommit.json</code></td><td>Ordered commit-time validation chain</td></tr>
+          <tr><td><code>.github/hooks/</code></td><td>Copilot session hooks and dual-shell scripts</td></tr>
           <tr><td><code>docs/plans/DEPLOYMENT-ROADMAP.md</code></td><td>Phase tracker</td></tr>
           <tr><td><code>docs/plans/PROJECT-PRINCIPLES.md</code></td><td>Non-negotiable commitments</td></tr>
           <tr><td><code>.forge/runs/</code></td><td>Execution history, traces, logs</td></tr>
           <tr><td><code>.forge/cost-history.json</code></td><td>Aggregate cost data</td></tr>
+          <tr><td><code>.forge/evals/*.jsonl</code></td><td>Offline outcome datasets from <code>pforge eval export</code></td></tr>
         </tbody>
       </table>
 
@@ -11483,6 +11565,8 @@ pforge cost-report --since=30d --json | jq '.byModel'</code></pre>
           <tr><td><code>--resume-from N</code></td><td>run-plan</td><td>Skip completed slices</td></tr>
           <tr><td><code>--quorum</code></td><td>run-plan</td><td>Multi-model consensus</td></tr>
           <tr><td><code>--dry-run</code></td><td>most commands</td><td>Preview without executing</td></tr>
+          <tr><td><code>--include-content</code></td><td>eval export / foundry eval</td><td>Explicitly opt into redacted, truncated query/response content</td></tr>
+          <tr><td><code>--fail-on-fail</code></td><td>foundry eval</td><td>Exit non-zero when a completed evaluation has failed rows</td></tr>
           <tr><td><code>-Agent all</code></td><td>init/setup</td><td>Generate files for all AI tools</td></tr>
         </tbody>
       </table>
@@ -15970,6 +16054,14 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="conventions.html" class="text-amber-400 hover:underline">Conventions Used in This Manual</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Copilot Hooks and Root .mcp.json Contract</div>
+    <div class="text-sm"><a href="copilot-integration.html#copilot-host-contract" class="text-amber-400 hover:underline">Ch 26 · The Copilot Integration Trilogy</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Copilot SDK v2 Compatibility Seam</div>
+    <div class="text-sm"><a href="copilot-integration.html#copilot-host-contract" class="text-amber-400 hover:underline">Ch 26 · The Copilot Integration Trilogy</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">copilot-instructions.md</div>
     <div class="text-sm"><a href="customization.html#master-config" class="text-amber-400 hover:underline">Ch 9 · Customization</a></div>
   </div>
@@ -16008,6 +16100,10 @@ applyTo: '**/auth/**,**/middleware/**'
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Cost — Three sources of truth (pricing table, estimators, actuals)</div>
     <div class="text-sm"><a href="cost-and-economics.html#three-sources" class="text-amber-400 hover:underline">Ch 31 · Cost &amp; Economics</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Cost — Verified-outcome scorecard (pforge cost --scorecard)</div>
+    <div class="text-sm"><a href="cost-and-economics.html#estimate-vs-actuals" class="text-amber-400 hover:underline">Ch 31 · Cost &amp; Economics</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Cost — Worked example (slice B5 ship REST API reference)</div>
@@ -16136,6 +16232,10 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="environment-variables-reference.html#host-detection" class="text-amber-400 hover:underline">Ch U · Environment Variables Reference</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Env Vars — Local OpenAI-Compatible Models and Foundry</div>
+    <div class="text-sm"><a href="environment-variables-reference.html#local-foundry" class="text-amber-400 hover:underline">Ch U · Environment Variables Reference</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Env Vars — Orchestrator Timing (gate, worker timeouts)</div>
     <div class="text-sm"><a href="environment-variables-reference.html#orchestrator-timing" class="text-amber-400 hover:underline">Ch U · Environment Variables Reference</a></div>
   </div>
@@ -16228,6 +16328,10 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="event-catalog.html#bridge" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — chat-completed</div>
+    <div class="text-sm"><a href="event-catalog.html#lifecycle" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — Client→server (set-label)</div>
     <div class="text-sm"><a href="event-catalog.html#client-server" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
   </div>
@@ -16248,6 +16352,10 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="event-catalog.html#escalation" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — Forge-Master Insights</div>
+    <div class="text-sm"><a href="event-catalog.html#forge-master-insights" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — Lifecycle (run-started, slice-*, run-completed)</div>
     <div class="text-sm"><a href="event-catalog.html#lifecycle" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
   </div>
@@ -16260,8 +16368,24 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="event-catalog.html#orientation" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — permission-decision</div>
+    <div class="text-sm"><a href="event-catalog.html#platform-policy" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — Platform Policy and Routing</div>
+    <div class="text-sm"><a href="event-catalog.html#platform-policy" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — Retention (hub ring, run journal, LiveGuard cache, OpenClaw)</div>
     <div class="text-sm"><a href="event-catalog.html#retention" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — routing-decision</div>
+    <div class="text-sm"><a href="event-catalog.html#platform-policy" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — scope-violation</div>
+    <div class="text-sm"><a href="event-catalog.html#platform-policy" class="text-amber-400 hover:underline">Ch V · Event Catalog</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Event Catalog — security_risk enum</div>
@@ -16798,6 +16922,10 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">LiveGuard Triage Tab</div>
     <div class="text-sm"><a href="dashboard-liveguard.html#lg-triage" class="text-amber-400 hover:underline">Dashboard — LiveGuard</a></div>
   </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Local OpenAI-Compatible Provider</div>
+    <div class="text-sm"><a href="advanced-execution.html#local-and-azure-providers" class="text-amber-400 hover:underline">Ch 14 · Advanced Execution</a></div>
+  </div>
 </div>
 <h2 id="idx-M" class="!mt-10">M</h2>
 <div class="space-y-1 my-4">
@@ -16828,6 +16956,10 @@ applyTo: '**/auth/**,**/middleware/**'
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">MCP Server Selection (Plan Forge / GitHub / Foundry Toolbox)</div>
     <div class="text-sm"><a href="agent-factory-recipe.html#step-5-shared-tools" class="text-amber-400 hover:underline">Ch L · Agent Factory Recipe</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">MCP Tool Annotations (Advisory, Not Authorization)</div>
+    <div class="text-sm"><a href="mcp-server-reference.html#tools" class="text-amber-400 hover:underline">MCP Server — Reference</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">MCP Tools 69 Categories</div>
@@ -16892,6 +17024,10 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="multi-agent.html#openbrain-connective-tissue" class="text-amber-400 hover:underline">Ch 13 · Multi-Agent Setup</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Optional Microsoft Foundry Evaluation</div>
+    <div class="text-sm"><a href="advanced-execution.html#optional-foundry" class="text-amber-400 hover:underline">Ch 14 · Advanced Execution</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">OTLP Telemetry Traces</div>
     <div class="text-sm"><a href="mcp-server-reference.html#telemetry" class="text-amber-400 hover:underline">MCP Server — Reference</a></div>
   </div>
@@ -16907,12 +17043,20 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="advanced-execution.html#parallel" class="text-amber-400 hover:underline">Ch 14 · Advanced Execution</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Permission and Scope Policy in Plan Frontmatter</div>
+    <div class="text-sm"><a href="writing-plans.html#scope-enforcement" class="text-amber-400 hover:underline">Ch 4 · Writing Plans That Work</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge analyze</div>
     <div class="text-sm"><a href="cli-reference.html#analyze" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge check</div>
     <div class="text-sm"><a href="cli-reference.html#check" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge cost --scorecard</div>
+    <div class="text-sm"><a href="cli-reference.html#cost" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge diagnose</div>
@@ -16923,8 +17067,20 @@ applyTo: '**/auth/**,**/middleware/**'
     <div class="text-sm"><a href="cli-reference.html#diff" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge eval export</div>
+    <div class="text-sm"><a href="cli-reference.html#eval-export" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge ext</div>
     <div class="text-sm"><a href="cli-reference.html#ext" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge foundry eval</div>
+    <div class="text-sm"><a href="cli-reference.html#foundry" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge foundry register</div>
+    <div class="text-sm"><a href="cli-reference.html#foundry" class="text-amber-400 hover:underline">Ch 8 · CLI Reference</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">pforge init</div>
@@ -17239,6 +17395,10 @@ applyTo: '**/auth/**,**/middleware/**'
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Reviewer or Architect Ladder (Reader Paths)</div>
     <div class="text-sm"><a href="reader-paths.html#reviewer-architect" class="text-amber-400 hover:underline">Reader-Journey Ladders — Pick Your Path</a></div>
+  </div>
+  <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
+    <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Routing Evidence and Bounded Records</div>
+    <div class="text-sm"><a href="advanced-execution.html#routing-evidence" class="text-amber-400 hover:underline">Ch 14 · Advanced Execution</a></div>
   </div>
   <div class="flex items-baseline gap-3 py-1 border-b border-slate-800/50">
     <div class="font-semibold text-slate-200 min-w-[14rem] text-sm">Runs Tab</div>
@@ -19626,7 +19786,7 @@ pforge ext add/remove/...       Extension management</code></pre>
         </div>
 
         <h2 id="orientation">Orientation</h2>
-        <p>Plan Forge reads roughly 40 environment variables across nine subsystems. Most have sensible defaults; the only ones you typically set yourself are <strong>provider API keys</strong> (so the orchestrator can call a model) and <strong>server ports</strong> (if 3100/3101 conflict with something else on your machine).</p>
+        <p>Plan Forge reads more than 40 environment variables across ten subsystems. Most have sensible defaults; the ones you typically set yourself are <strong>provider credentials</strong>, optional local or Foundry endpoints, and <strong>server ports</strong> (if 3100/3101 conflict with something else on your machine).</p>
 
         <div class="overflow-x-auto mb-8">
           <table class="manual-table">
@@ -19634,6 +19794,7 @@ pforge ext add/remove/...       Extension management</code></pre>
             <tbody>
               <tr><td><a href="#provider-api-keys"><strong>Provider API keys</strong></a></td><td>Always, at least one model provider must be configured.</td></tr>
               <tr><td><a href="#azure-openai"><strong>Azure OpenAI</strong></a></td><td>Only when routing through Azure OpenAI instead of the model vendor's public API.</td></tr>
+              <tr><td><a href="#local-foundry"><strong>Local models and Foundry</strong></a></td><td>Only for an explicitly selected local endpoint or an enabled optional Foundry operation.</td></tr>
               <tr><td><a href="#server-ports"><strong>Server ports and network</strong></a></td><td>Only if the default ports collide or you need to harden the bridge.</td></tr>
               <tr><td><a href="#project-runtime"><strong>Project and runtime</strong></a></td><td>Mostly internal (set by tests or by <code>pforge</code> itself).</td></tr>
               <tr><td><a href="#orchestrator-timing"><strong>Orchestrator timing</strong></a></td><td>Tuning gate or worker timeouts on slow CI runners.</td></tr>
@@ -19683,6 +19844,24 @@ pforge ext add/remove/...       Extension management</code></pre>
               <tr><td><code>AZURE_SUBSCRIPTION_ID</code></td><td>string (GUID)</td><td><em>(none)</em></td><td>per-user</td><td>Foundry quota preflight or any Azure-RM call.</td><td>Not secret.</td></tr>
               <tr><td><code>AZURE_RESOURCE_GROUP</code></td><td>string</td><td><em>(none)</em></td><td>per-user</td><td>Foundry quota preflight needs the resource group.</td><td>Not secret.</td></tr>
               <tr><td><code>AZURE_AUTH_MODE</code></td><td>string</td><td><em>(unset)</em></td><td>per-user</td><td>Switching between key-based and identity-based auth. Common values: <code>managed-identity</code>, <code>service-principal</code>, <code>cli</code>.</td><td>Not secret.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="local-foundry">Local models and optional Foundry</h2>
+        <p><code>local/&lt;model&gt;</code> names an existing OpenAI-compatible endpoint for bounded review, analysis, and quorum dry-run roles. Foundry variables are separate: they are read only by the opt-in external-agent registration and evaluation commands.</p>
+
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Variable</th><th>Type</th><th>Default</th><th>Scope</th><th>Set when</th><th>Security</th></tr></thead>
+            <tbody>
+              <tr><td><code>PFORGE_LOCAL_BASE_URL</code></td><td>string (URL)</td><td><code>http://127.0.0.1:11434/v1</code></td><td>per-machine</td><td>You explicitly route a review or analysis request through <code>local/&lt;model&gt;</code>. The URL must be HTTP(S) and cannot contain credentials, query, or fragment components.</td><td>Not secret, but may reveal a private endpoint.</td></tr>
+              <tr><td><code>PFORGE_LOCAL_API_KEY</code> &#128274;</td><td>string</td><td><em>(unset)</em></td><td>per-user</td><td>Your local OpenAI-compatible server requires bearer authentication. Omitted requests carry no <code>Authorization</code> header.</td><td>Secret. Prefer <code>.forge/secrets.json</code>.</td></tr>
+              <tr><td><code>PFORGE_LOCAL_TIMEOUT_MS</code></td><td>number (ms)</td><td><code>300000</code></td><td>per-machine</td><td>A local model's first load or inference needs more (or less) than five minutes.</td><td>Not secret.</td></tr>
+              <tr><td><code>FOUNDRY_ACCESS_TOKEN</code> &#128274;</td><td>string</td><td><em>(unset)</em></td><td>per-user</td><td>You run <code>pforge foundry register|eval</code> and choose an explicit token rather than optional <code>@azure/identity</code> authentication.</td><td>Secret. Never echoed; token scope is <code>https://ai.azure.com/.default</code>.</td></tr>
+              <tr><td><code>FOUNDRY_EVALUATION_MODEL</code></td><td>string</td><td><em>(uses config or second alias)</em></td><td>per-machine</td><td>You want an environment fallback for <code>foundry.evaluationModel</code>. <code>AZURE_AI_MODEL_DEPLOYMENT_NAME</code> is the second fallback.</td><td>Not secret.</td></tr>
+              <tr><td><code>AZURE_AI_MODEL_DEPLOYMENT_NAME</code></td><td>string</td><td><em>(none)</em></td><td>per-machine</td><td>An Azure AI deployment name supplies the evaluator model when no stronger config is present.</td><td>Not secret.</td></tr>
             </tbody>
           </table>
         </div>
@@ -19750,7 +19929,7 @@ pforge ext add/remove/...       Extension management</code></pre>
               <tr><td><code>PFORGE_GATE_LINT_STRICT</code></td><td>boolean (1/0)</td><td><code>0</code></td><td>per-session</td><td>You want gate-lint findings to be hard failures rather than warnings.</td><td>Not secret.</td></tr>
               <tr><td><code>PFORGE_DRAIN_ON_INIT</code></td><td>boolean (true/false)</td><td><code>true</code></td><td>per-machine</td><td>You do not want the MCP server to drain the Tempering queue on startup (CI runners that start and stop the server many times).</td><td>Not secret.</td></tr>
               <tr><td><code>PFORGE_ALLOW_MASTER_COMMIT</code></td><td>boolean (1/0)</td><td><em>(unset)</em></td><td>per-session</td><td>You explicitly want to allow a commit on <code>master</code> while a <code>run-plan</code> is active (PreCommit hook normally blocks this).</td><td>Not secret. Discouraged, the guard exists for a reason.</td></tr>
-              <tr><td><code>PFORGE_NETWORK_LOG_ONLY</code></td><td>boolean (1/0)</td><td><code>1</code></td><td>per-session</td><td><code>network.allowed</code> is set and you want the in-process proxy to stay in log-only mode. When <code>1</code>, the proxy records contacted hostnames but does not block connections.</td><td>Not secret. Default-on while allowlist enforcement remains advisory.</td></tr>
+              <tr><td><code>PFORGE_NETWORK_LOG_ONLY</code></td><td>boolean (1/0)</td><td><code>1</code></td><td>per-session</td><td>The orchestrator starts its network proxy for a plan that declares <code>network.allowed</code>. The proxy is log-only when <code>network.enforce</code> is absent/false and blocks unlisted hosts when enforcement is true.</td><td>Not secret. Proxy policy comes from <code>network.enforce</code>; the worker gets this marker as context.</td></tr>
               <tr><td><code>PFORGE_COST_MODEL</code></td><td>string</td><td><em>(auto-detected)</em></td><td>per-session</td><td>You want to pin slice pricing to a specific model (subscription mode, e.g. flat Copilot pricing, or a non-default vendor).</td><td>Not secret.</td></tr>
             </tbody>
           </table>
@@ -19881,20 +20060,22 @@ $env:PFORGE_GATE_TIMEOUT_MS = "600000"   # 10 minutes
         </div>
 
         <h2 id="orientation">Orientation</h2>
-        <p>Plan Forge emits 38 distinct event types across eight families. The two most-watched families are <strong>lifecycle</strong> (run/slice progression) and <strong>LiveGuard</strong> (drift, incidents, secret scans). The remaining six families round out the picture: skills, Crucible, bridge approvals, escalation/CI, the lone client&rarr;server message, and the Tempering validation event.</p>
+        <p>Plan Forge emits 36 distinct event types across ten families. The two most-watched families are <strong>lifecycle</strong> (run/slice progression) and <strong>LiveGuard</strong> (drift, incidents, secret scans). Platform policy and routing evidence, Forge-Master observations, skills, Crucible, bridge approvals, escalation/CI, the lone client&rarr;server message, and Tempering complete the catalog.</p>
 
         <div class="overflow-x-auto mb-8">
           <table class="manual-table">
             <thead><tr><th style="width: 14rem">Family</th><th style="width: 5rem">Count</th><th>What it tells you</th></tr></thead>
             <tbody>
-              <tr><td><a href="#lifecycle"><strong>Lifecycle</strong></a></td><td>7</td><td>Run and slice progression, the primary signal the dashboard renders on the Progress tab.</td></tr>
+              <tr><td><a href="#lifecycle"><strong>Lifecycle</strong></a></td><td>8</td><td>Run, slice, and typed worker-chat completion, including non-text token and cost fields.</td></tr>
               <tr><td><a href="#skills"><strong>Skills</strong></a></td><td>4</td><td>Per-step skill execution, surfaces the same Progress UI but for <code>forge_run_skill</code> rather than <code>forge_run_plan</code>.</td></tr>
               <tr><td><a href="#crucible"><strong>Crucible</strong></a></td><td>3</td><td>Idea&rarr;spec smelt progression; powers the Forge-Master and Crucible dashboard tabs.</td></tr>
               <tr><td><a href="#bridge"><strong>Bridge</strong></a></td><td>4</td><td>External-channel approvals and notification dispatch status (Telegram, Slack, Discord, webhooks).</td></tr>
               <tr><td><a href="#escalation"><strong>Escalation &amp; CI</strong></a></td><td>2</td><td>Quorum escalation and GitHub Actions dispatch.</td></tr>
+              <tr><td><a href="#platform-policy"><strong>Policy &amp; routing</strong></a></td><td>3</td><td>Permission verdicts, changed-path scope violations, and bounded model-routing evidence.</td></tr>
               <tr><td><a href="#client-server"><strong>Client&rarr;server</strong></a></td><td>1</td><td>The single inbound message type clients can send (<code>set-label</code>).</td></tr>
-              <tr><td><a href="#liveguard"><strong>LiveGuard</strong></a></td><td>10</td><td>Drift, incidents, secret scans, watch snapshots, fix proposals, the production-ops feedback loop.</td></tr>
+              <tr><td><a href="#liveguard"><strong>LiveGuard</strong></a></td><td>9</td><td>Drift, incidents, secret scans, watch snapshots, fix proposals, the production-ops feedback loop.</td></tr>
               <tr><td><a href="#tempering"><strong>Tempering</strong></a></td><td>1</td><td>The bug-fix validation event, emitted only on the green leg of the bug lifecycle.</td></tr>
+              <tr><td><a href="#forge-master-insights"><strong>Forge-Master</strong></a></td><td>1</td><td>Structured read-only observations with evidence, severity, and an optional suggested action.</td></tr>
             </tbody>
           </table>
         </div>
@@ -19919,7 +20100,7 @@ $env:PFORGE_GATE_TIMEOUT_MS = "600000"   # 10 minutes
         </div>
 
         <h3 id="source-enum"><code>source</code> enum</h3>
-        <p>The nine subsystems that emit events. New subsystems are added rarely; existing values are never repurposed.</p>
+        <p>The ten subsystems that emit events. New subsystems are added rarely; existing values are never repurposed.</p>
         <div class="overflow-x-auto mb-6">
           <table class="manual-table">
             <thead><tr><th>Value</th><th>Subsystem</th></tr></thead>
@@ -19933,6 +20114,7 @@ $env:PFORGE_GATE_TIMEOUT_MS = "600000"   # 10 minutes
               <tr><td><code>skill</code></td><td>Skill runner, emits the skill family.</td></tr>
               <tr><td><code>watcher</code></td><td>Cross-project watcher, emits <code>watch-*</code>.</td></tr>
               <tr><td><code>audit</code></td><td>Audit-classifier loop. Rare, emits reclassification events when run.</td></tr>
+              <tr><td><code>forge-master</code></td><td>Read-only Forge-Master observations with evidence and severity.</td></tr>
             </tbody>
           </table>
         </div>
@@ -19965,6 +20147,7 @@ $env:PFORGE_GATE_TIMEOUT_MS = "600000"   # 10 minutes
               <tr><td><code>slice-started</code></td><td><code>orchestrator</code></td><td>A slice begins execution (after its gate passes).</td><td><code>sliceId</code>, <code>title</code>.</td></tr>
               <tr><td><code>slice-completed</code></td><td><code>orchestrator</code></td><td>A slice passes all validation gates.</td><td><code>sliceId</code>, <code>status: "passed"</code>, <code>duration</code> (ms), <code>tokens</code> (in/out + model), <code>cost_usd</code>.</td></tr>
               <tr><td><code>slice-failed</code></td><td><code>orchestrator</code></td><td>A slice or its validation gate fails after retry budget exhausted.</td><td><code>sliceId</code>, <code>status: "failed"</code>, <code>error</code>, <code>failedCommand</code>.</td></tr>
+              <tr><td><code>chat-completed</code></td><td><code>orchestrator</code></td><td>A worker attempt reports model and token usage.</td><td><code>model</code>, <code>provider</code>, token fields, <code>costUsd</code>, <code>durationMs</code>, <code>runId</code>, <code>sliceNumber</code>. Prompt and completion text are excluded; unreported values stay <code>null</code>.</td></tr>
               <tr><td><code>run-completed</code></td><td><code>orchestrator</code></td><td>All slices finish (mixed pass/fail allowed).</td><td><code>status</code>, <code>results</code> (passed/failed counts), <code>totalDuration</code>, <code>cost</code>, <code>sweep</code>, <code>analyze</code>, <code>report</code>.</td></tr>
               <tr><td><code>run-aborted</code></td><td><code>orchestrator</code></td><td>Execution aborted via <code>forge_abort</code>.</td><td><code>sliceId</code> (the slice that was running), <code>reason</code>.</td></tr>
             </tbody>
@@ -20030,6 +20213,32 @@ $env:PFORGE_GATE_TIMEOUT_MS = "600000"   # 10 minutes
             <tbody>
               <tr><td><code>slice-escalated</code></td><td>A slice is escalated to quorum for multi-model consensus review.</td><td><code>sliceId</code>, <code>reason</code>, <code>models</code> (array of model IDs).</td></tr>
               <tr><td><code>ci-triggered</code></td><td>A CI workflow is dispatched from a plan run.</td><td><code>workflow</code>, <code>ref</code>, <code>inputs</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="platform-policy">Platform policy and routing events</h2>
+        <p><code>source: "worker"</code> or <code>"orchestrator"</code>. These records are intentionally bounded and content-free so operators can audit why work was allowed, denied, or routed without exposing prompts, responses, URL paths, request bodies, or credentials.</p>
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Event</th><th>Trigger</th><th>Key payload</th></tr></thead>
+            <tbody>
+              <tr><td><code>permission-decision</code></td><td>An SDK worker approves or rejects a URL or MCP request, or rejects a permission kind.</td><td><code>kind</code>, hostname-only <code>host</code> or <code>server/tool</code>, <code>verdict</code>, bounded <code>reason</code>.</td></tr>
+              <tr><td><code>scope-violation</code></td><td><code>scope.enforce: warn|strict</code> observes an out-of-scope changed path, or a forbidden path changes.</td><td><code>sliceNumber</code>, <code>sliceTitle</code>, <code>mode</code>, bounded <code>outOfScope</code>/<code>forbiddenHits</code>, <code>reason</code>.</td></tr>
+              <tr><td><code>routing-decision</code></td><td>A completed slice attempt set is attributed to its routing choice.</td><td><code>sliceNumber</code>, <code>chosen</code>, <code>source</code>, at most eight <code>considered</code> candidates, bounded <code>reason</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="forge-master-insights">Forge-Master observations</h2>
+        <p><code>source: "forge-master"</code>. This is an advisory observation event, not an instruction to mutate the repository.</p>
+        <div class="overflow-x-auto mb-6">
+          <table class="manual-table">
+            <thead><tr><th>Event</th><th>Trigger</th><th>Key payload</th></tr></thead>
+            <tbody>
+              <tr><td><code>forge-master-insight</code></td><td>Read-only observer mode produces a structured insight.</td><td><code>runId</code> and an <code>insight</code> containing stable <code>id</code>, <code>severity</code>, <code>summary</code>, <code>evidence</code>, and optional <code>suggestedAction</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -21286,7 +21495,7 @@ switch ($LASTEXITCODE) {
 
 <!-- Footer -->
 <footer style="max-width:56rem;margin:3rem auto;padding:1.5rem;font-size:0.75rem;color:#475569;border-top:1px solid #1e293b;font-family:'JetBrains Mono',monospace;">
-  <p>Plan Forge Manual &mdash; offline edition &mdash; generated 2026-12-09 01:55:58 UTC &mdash; hash <code>adff4ebf86651fe0</code></p>
+  <p>Plan Forge Manual &mdash; offline edition &mdash; generated 2026-12-09 04:41:21 UTC &mdash; hash <code>10e52b55e2e06378</code></p>
   <p>Regenerate with: <code>node docs/manual/export.mjs</code> &mdash; <a href="https://planforge.software/" style="color:#f59e0b;" rel="noopener">Main site</a> &mdash; <a href="index.html" style="color:#f59e0b;">Online version</a> &mdash; <a href="https://github.com/srnichols/plan-forge" style="color:#f59e0b;" rel="noopener">GitHub</a></p>
 </footer>
 
